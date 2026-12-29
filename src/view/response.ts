@@ -9,7 +9,8 @@ import {
   type Texture,
   Vector3,
 } from 'three';
-import { FAULT_REACH, METEOR_FALL, shaking } from '../sim/disasters.ts';
+import { METEOR_FALL, shaking } from '../sim/disasters.ts';
+import { FAULT_REACH } from '../sim/fault.ts';
 import { hash } from '../sim/random.ts';
 import { drive, FLEETS, flies, SPEED, targetSpot } from '../sim/response.ts';
 import { heightAt, type Terrain } from '../sim/terrain.ts';

@@ -1,8 +1,9 @@
 import { beginDisaster } from './disasters.ts';
 import { COST } from './economy.ts';
+import { createLoan, LOANS, MAX_LOANS, TAX } from './finance.ts';
 import { isUnlocked, UNLOCKS } from './goals.ts';
 import { cellsOf, cellsTaken, hasRoad, isFree } from './lots.ts';
-import { hash } from './random.ts';
+import { clamp, hash } from './random.ts';
 import type { Terrain } from './terrain.ts';
 import type { CityState, Command, Lot, LotSite, NewsItem, Reason, Service, Zone } from './types.ts';
 import { beginWeather } from './weather.ts';
@@ -141,6 +142,7 @@ const demolish = (state: CityState, cells: readonly number[]): Outcome => {
     return { problem: 'Emergency crews are still needed here', cost };
   const gone = new Set(lots.map((lot) => lot.id));
   return pay(state, cost, {
+    broken: state.broken.filter(({ cell }) => !roads.has(cell)),
     lots: gone.size > 0 ? state.lots.filter((lot) => !gone.has(lot.id)) : state.lots,
     roads: roads.size > 0 ? state.roads.filter((cell) => !roads.has(cell)) : state.roads,
     // Crews lose their way if their road or station goes, and new ones are sent.
@@ -182,6 +184,17 @@ const cancelBuild = (
   };
 };
 
+const takeLoan = (state: CityState, amount: number): Outcome => {
+  const offer = LOANS.find((candidate) => candidate.amount === amount);
+  if (!offer) return { problem: 'The bank does not offer that', cost: 0 };
+  if (state.loans.length >= MAX_LOANS) return { problem: 'Pay off a loan first', cost: 0 };
+  if (state.peak < offer.from)
+    return { problem: `Needs a town of ${offer.from.toLocaleString('en-GB')} people`, cost: 0 };
+  const loan = createLoan(state.day, amount);
+  if (state.loans.some(({ id }) => id === loan.id)) return { problem: 'One loan a day is enough', cost: 0 };
+  return { state: { ...state, funds: state.funds + amount, loans: [...state.loans, loan] }, cost: 0 };
+};
+
 const free = (state: CityState): Outcome => ({ state, cost: 0 });
 
 /** Works out what a command would do. */
@@ -203,6 +216,16 @@ export const attempt = (state: CityState, terrain: Terrain, command: Command): O
       return cancelBuild(state, terrain, command.roads, command.lots);
     case 'setAutoMayor':
       return free({ ...state, autoMayor: command.enabled });
+    case 'setTax':
+      return free({ ...state, taxRate: clamp(Math.round(command.rate), TAX.lowest, TAX.highest) });
+    case 'takeLoan':
+      return takeLoan(state, command.amount);
+    case 'repayLoan': {
+      const loan = state.loans.find(({ id }) => id === command.loan);
+      return loan
+        ? pay(state, loan.owed, { loans: state.loans.filter((other) => other !== loan) })
+        : { problem: 'That loan is already paid off', cost: 0 };
+    }
     case 'startDisaster':
       return free(beginDisaster(state, command.kind));
     case 'setDisasters':

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { GRID } from '../src/config.ts';
 import { advance, createCity, createWorld, tick, type World } from '../src/sim/city.ts';
 import { applyCommand } from '../src/sim/commands.ts';
+import { frontage } from '../src/sim/lots.ts';
 import { drive, FLEETS, findRoute, flies } from '../src/sim/response.ts';
 import { deserialise, serialise } from '../src/sim/save.ts';
 import type { CityState, DisasterKind, Lot, Service, Unit } from '../src/sim/types.ts';
@@ -61,7 +62,7 @@ describe('vehicles', () => {
     const roads = new Set(calm.roads);
     const stations = calm.lots.filter((lot) => lot.service === 'fire');
     const front = (lot: Lot) => (lot.facing === 'north' ? lot.z - 1 : lot.z + 2) * GRID + lot.x;
-    const route = findRoute(roads, [front(stations[0] as Lot)], calm.lots.at(-1) as Lot) ?? [];
+    const route = findRoute(roads, [front(stations[0] as Lot)], frontage(calm.lots.at(-1) as Lot)) ?? [];
     expect(route.length).toBeGreaterThan(1);
     route.slice(1).forEach((cell, i) => {
       expect([1, GRID]).toContain(Math.abs(cell - (route[i] as number)));

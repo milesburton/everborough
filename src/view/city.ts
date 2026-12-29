@@ -8,7 +8,7 @@ import type { ModelId, Models } from './assets.ts';
 import { type Part, partsFor } from './catalog.ts';
 import type { createGround } from './ground.ts';
 import { createInstances, type Placement } from './instances.ts';
-import { EAST, openings, tileFor, WEST } from './roads.ts';
+import { EAST, NORTH, openings, SOUTH, tileFor, WEST } from './roads.ts';
 
 /** Bridges stand slightly proud of the roads, so a flooded river runs beneath them. */
 export const BRIDGE_RISE = 0.05;
@@ -60,9 +60,66 @@ const lotPlacements = (models: Models, lot: Lot): readonly Placement[] => {
   }));
 };
 
-const roadPlacements = (terrain: Terrain, roads: readonly number[]): readonly Placement[] => {
+/** Rubble and barriers where the road has been torn open. */
+const roadworks = (cell: number, x: number, z: number, ground: number): readonly Placement[] => [
+  {
+    model: 'nature/rock_largeA',
+    x: x - 0.2,
+    y: ground,
+    z: z + 0.15,
+    turn: cell,
+    scale: 0.32,
+    tint: 0x6b625a,
+  },
+  {
+    model: 'nature/rock_largeB',
+    x: x + 0.24,
+    y: ground,
+    z: z - 0.2,
+    turn: cell * 2,
+    scale: 0.28,
+    tint: 0x7b7168,
+  },
+  { model: 'roads/construction-cone', x: x + 0.3, y: ground, z: z + 0.32, turn: 0, scale: 1.3 },
+];
+
+const roadPlacements = (
+  terrain: Terrain,
+  roads: readonly number[],
+  broken: CityState['broken'],
+): readonly Placement[] => {
   const network = new Set(roads);
+  const torn = new Set(broken.map(({ cell }) => cell));
   return roads.flatMap((cell): readonly Placement[] => {
+    const barriers = [EAST, NORTH, WEST, SOUTH].flatMap((side, i): readonly Placement[] => {
+      const next = cell + ([1, -GRID, -1, GRID][i] as number);
+      if (torn.has(cell) || !(openings(network, cell) & side) || !torn.has(next)) return [];
+      const turn = i % 2 === 0 ? Math.PI / 2 : 0;
+      const [dx, dz] = [
+        [0.4, 0],
+        [0, -0.4],
+        [-0.4, 0],
+        [0, 0.4],
+      ][i] as [number, number];
+      const spot = { x: (cell % GRID) + 0.5 + dx, z: Math.floor(cell / GRID) + 0.5 + dz };
+      return [-0.22, 0.22].map((off) => ({
+        model: 'roads/construction-barrier' as const,
+        x: spot.x + (dz === 0 ? 0 : off),
+        y: 0.025,
+        z: spot.z + (dx === 0 ? 0 : off),
+        turn,
+        scale: 1.5,
+      }));
+    });
+    if (torn.has(cell)) {
+      const [cx, cz] = [(cell % GRID) + 0.5, Math.floor(cell / GRID) + 0.5];
+      // A broken bridge has simply gone.
+      return terrain.cells[cell] === 'water' ? [] : roadworks(cell, cx, cz, 0.01);
+    }
+    return [...barriers, ...roadTile(cell)];
+  });
+
+  function roadTile(cell: number): readonly Placement[] {
     const bits = openings(network, cell);
     const [x, z] = [(cell % GRID) + 0.5, Math.floor(cell / GRID) + 0.5];
     if (terrain.cells[cell] === 'water') {
@@ -91,7 +148,7 @@ const roadPlacements = (terrain: Terrain, roads: readonly number[]): readonly Pl
       ];
     }
     return [road];
-  });
+  }
 };
 
 export const lampPositions = (roads: readonly number[]): readonly (readonly [number, number])[] => {
@@ -183,12 +240,17 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
     trees: createInstances(models, group),
   };
   const forest = plantForest(terrain.seed);
-  let shown: Pick<CityState, 'roads' | 'lots'> | undefined;
+  let shown: Pick<CityState, 'roads' | 'lots' | 'broken'> | undefined;
+  let tornCells = '';
   let treesFor = '';
   let blazes: CityState['blazes'] | undefined;
 
   const update = (state: CityState): void => {
-    if (shown?.roads !== state.roads) layers.roads.update(roadPlacements(terrain, state.roads));
+    const torn = state.broken.map(({ cell }) => cell).join();
+    if (shown?.roads !== state.roads || torn !== tornCells) {
+      layers.roads.update(roadPlacements(terrain, state.roads, state.broken));
+      tornCells = torn;
+    }
     const changed =
       shown === undefined ||
       state.lots.length !== shown.lots.length ||

@@ -1,4 +1,5 @@
 import { GRID } from '../config.ts';
+import { FAULT_REACH, isSplit } from './fault.ts';
 import { PATCH, patchAt } from './forest.ts';
 import { clamp, hash } from './random.ts';
 import type { Cause, CityState, Disaster, DisasterKind, Lot } from './types.ts';
@@ -33,9 +34,6 @@ export const shaking = (age: number): number =>
     if (age < from || age > to) return most;
     return Math.max(most, strength * Math.min(1, (age - from) * 1.5 + 0.2, (to - age) * 0.8 + 0.2));
   }, 0);
-
-/** The fault reaches this far each way from the epicentre. */
-export const FAULT_REACH = 30;
 
 /** How strongly an earthquake is felt at a place. It is worst along the fault. */
 export const faultForce = (
@@ -162,7 +160,11 @@ export const stepDisaster = (state: CityState): CityState => {
 export type Harm = { readonly cause: Cause; readonly wrecked: boolean };
 
 /** What today's disaster does to one lot: wreck it, or set it alight. */
-export const harmTo = (state: CityState, lot: Lot): Harm | undefined => {
+export const harmTo = (
+  state: CityState,
+  lot: Lot,
+  opening: ReadonlySet<number> = new Set(),
+): Harm | undefined => {
   const { disaster, seed, day } = state;
   if (!disaster || lot.zone === 'park' || lot.status === 'empty' || lot.status === 'ruined') return undefined;
   const age = day - disaster.since;
@@ -176,8 +178,10 @@ export const harmTo = (state: CityState, lot: Lot): Harm | undefined => {
       if (gap < 2.9) return { cause: 'meteor', wrecked: true };
       return gap < 6 && roll < 0.55 ? { cause: 'meteor', wrecked: false } : undefined;
     case 'earthquake': {
+      // Nothing survives the ground opening beneath it.
+      if (isSplit(opening, lot)) return { cause: 'earthquake', wrecked: true };
       const force = faultForce(disaster, lot.x + 1, lot.z + 1) * shaking(age);
-      if (roll < 0.03 * force) return { cause: 'earthquake', wrecked: true };
+      if (roll < 0.022 * force) return { cause: 'earthquake', wrecked: true };
       return roll > 1 - 0.008 * force ? { cause: 'earthquake', wrecked: false } : undefined;
     }
     case 'wildfire':

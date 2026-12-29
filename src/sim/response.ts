@@ -1,4 +1,5 @@
 import { GRID } from '../config.ts';
+import { besideRoad, openRoads, ROAD_TARGET } from './fault.ts';
 import { patchCentre } from './forest.ts';
 import { frontage } from './lots.ts';
 import type { CityState, Lot, Service, Unit, UnitKind } from './types.ts';
@@ -40,13 +41,15 @@ const centreOf = (lot: Lot) => ({ x: lot.x + 1, z: lot.z + 1 });
 /** The road cell a vehicle is on. */
 const under = (unit: Unit): number => Math.floor(unit.z) * GRID + Math.floor(unit.x);
 export const cellCentre = (cell: number) => ({ x: (cell % GRID) + 0.5, z: Math.floor(cell / GRID) + 0.5 });
-/** The shortest drive from the first usable starting cell to a lot, as a list of road cells. */
+/** The shortest drive from the first usable starting cell to any goal, as a list of road cells. */
 export const findRoute = (
   roads: ReadonlySet<number>,
   from: readonly number[],
-  to: Lot,
+  /** Road cells that count as arriving. */
+  to: readonly number[],
 ): readonly number[] | undefined => {
-  const goals = new Set(frontage(to));
+  const goals = new Set(to);
+  if (goals.size === 0) return undefined;
   const start = from.find((cell) => roads.has(cell));
   if (start === undefined) return undefined;
   const cameFrom = new Map<number, number>([[start, -1]]);
@@ -75,8 +78,8 @@ interface Call {
   readonly target: number;
   readonly x: number;
   readonly z: number;
-  /** Ground crews need a lot to drive to. */
-  readonly lot?: Lot;
+  /** Road cells ground crews can work from. */
+  readonly doors?: readonly number[];
   readonly kind: UnitKind;
   readonly count: number;
 }
@@ -84,7 +87,7 @@ interface Call {
 const callTo = (lot: Lot, kind: UnitKind, count = 1): Call => ({
   target: lot.id,
   ...centreOf(lot),
-  lot,
+  doors: frontage(lot),
   kind,
   count,
 });
@@ -96,6 +99,7 @@ export const targetSpot = (
 ): { readonly x: number; readonly z: number } | undefined => {
   if (target < 0) return patchCentre(-target - 1);
   if (target === SAUCER) return state.disaster;
+  if (target >= ROAD_TARGET) return cellCentre(target - ROAD_TARGET);
   const lot = state.lots.find((candidate) => candidate.id === target);
   return lot && centreOf(lot);
 };
@@ -124,6 +128,12 @@ export const callsFor = (state: CityState): readonly Call[] => {
   const ruins = state.lots.filter((lot) => lot.status === 'ruined');
   const buried = ruins.filter((lot) => (lot.trapped ?? 0) > 0);
   const { disaster } = state;
+  const open = state.broken.length > 0 ? openRoads(state) : new Set<number>();
+  // Mending starts once the ground has stopped moving, from whichever ends can be reached.
+  const roadworks = (disaster?.kind === 'earthquake' && state.day - disaster.since < 9 ? [] : state.broken)
+    .map(({ cell }) => ({ cell, doors: besideRoad(open, cell) }))
+    .filter(({ doors }) => doors.length > 0)
+    .slice(0, 6);
   return [
     ...(disaster && saucerNear(state)
       ? [{ target: SAUCER, x: disaster.x, z: disaster.z, kind: 'jet', count: 2 } as const]
@@ -132,6 +142,15 @@ export const callsFor = (state: CityState): readonly Call[] => {
     ...fires.filter((lot) => (lot.heat ?? 0) > 0.6).map((lot) => callTo(lot, 'helicopter')),
     ...wildfireCalls(state),
     ...buried.map((lot) => callTo(lot, 'ambulance')),
+    ...roadworks.map(
+      ({ cell, doors }): Call => ({
+        target: ROAD_TARGET + cell,
+        ...cellCentre(cell),
+        doors,
+        kind: 'digger',
+        count: 1,
+      }),
+    ),
     ...ruins.map((lot) => callTo(lot, 'digger')),
     ...buried.map((lot) => callTo(lot, 'truck')),
     ...[...fires, ...ruins].map((lot) => callTo(lot, 'police')),
@@ -151,25 +170,26 @@ const MAX_ORDERS = 6;
 const dispatch = (state: CityState): readonly Unit[] => {
   const calls = callsFor(state);
   if (calls.length === 0) return state.units;
-  const roads = new Set(state.roads);
+  const roads = openRoads(state);
   const stations = state.lots.filter((lot) => lot.service && lot.status === 'active');
-  const send = (units: readonly Unit[], { target, x, z, lot, kind, count }: Call): readonly Unit[] => {
+  const send = (units: readonly Unit[], { target, x, z, doors = [], kind, count }: Call): readonly Unit[] => {
     const goal = { x, z };
     const sent = units.filter((u) => u.kind === kind && u.target === target && u.mode !== 'back').length;
     const orders = units.length - state.units.length;
     if (sent >= count || orders >= MAX_ORDERS) return units;
     const out = (home: number) => units.filter((u) => u.home === home && u.kind === kind).length;
-    const ready = stations
+    const nearest = stations
       .filter((s) => out(s.id) < (FLEETS[s.service as Service][kind] ?? 0))
       .map((s) => ({ station: s, gap: Math.hypot(s.x - goal.x, s.z - goal.z) }))
-      .reduce<{ station: Lot; gap: number } | undefined>((a, b) => (a && a.gap <= b.gap ? a : b), undefined);
+      .toSorted((a, b) => a.gap - b.gap);
+    const [ready] = nearest;
     // A crew on its way back takes the call if it is closer than any station.
     const passing = units
       .filter((u) => u.mode === 'back' && u.kind === kind)
       .map((unit) => ({ unit, gap: Math.hypot(unit.x - goal.x, unit.z - goal.z) }))
       .reduce<{ unit: Unit; gap: number } | undefined>((a, b) => (a && a.gap <= b.gap ? a : b), undefined);
     if (passing && passing.gap <= (ready?.gap ?? Number.POSITIVE_INFINITY)) {
-      const route = flies(kind) || !lot ? [] : findRoute(roads, [under(passing.unit)], lot);
+      const route = flies(kind) ? [] : findRoute(roads, [under(passing.unit)], doors);
       if (route) return units.map((u) => (u === passing.unit ? { ...u, target, mode: 'out', route } : u));
     }
     const id = units.reduce((max, u) => Math.max(max, u.id), state.day * 100) + 1;
@@ -183,10 +203,14 @@ const dispatch = (state: CityState): readonly Unit[] => {
         { id, kind, home: ready?.station.id ?? OUTSIDE, target, mode: 'out', route: [], ...start },
       ];
     }
-    const route = ready && lot ? findRoute(roads, frontage(ready.station), lot) : undefined;
-    if (!ready || !route) return units;
-    const start = cellCentre(route[0] as number);
-    return [...units, { id, kind, home: ready.station.id, target, mode: 'out', route, ...start }];
+    // If the closest station is cut off, the next few are tried.
+    for (const { station } of nearest.slice(0, 4)) {
+      const route = findRoute(roads, frontage(station), doors);
+      const first = route?.[0];
+      if (route && first !== undefined)
+        return [...units, { id, kind, home: station.id, target, mode: 'out', route, ...cellCentre(first) }];
+    }
+    return units;
   };
   return calls.reduce(send, state.units);
 };
@@ -226,7 +250,9 @@ const stillNeeded = (state: CityState, unit: Unit, lot: Lot | undefined): boolea
     case 'truck':
       return lot?.status === 'ruined' && (lot.trapped ?? 0) > 0;
     case 'digger':
-      return lot?.status === 'ruined';
+      return unit.target >= ROAD_TARGET
+        ? state.broken.some(({ cell }) => cell === unit.target - ROAD_TARGET)
+        : lot?.status === 'ruined';
     case 'police':
       return lot?.status === 'burning' || lot?.status === 'ruined';
   }
@@ -251,7 +277,7 @@ const moveUnit = (
     return moved.route.length === 0 ? undefined : moved;
   }
   if (!stillNeeded(state, unit, target)) {
-    const route = !flies(unit.kind) && home ? findRoute(roads(), [under(unit)], home) : [];
+    const route = !flies(unit.kind) && home ? findRoute(roads(), [under(unit)], frontage(home)) : [];
     return flies(unit.kind) || route?.length ? { ...unit, mode: 'back', route: route ?? [] } : undefined;
   }
   if (flies(unit.kind)) {
@@ -267,8 +293,16 @@ const moveUnit = (
 export const stepUnits = (state: CityState): readonly Unit[] => {
   if (state.units.length === 0 && callsFor(state).length === 0) return state.units;
   const lots = new Map(state.lots.map((lot) => [lot.id, lot]));
-  const roads = () => new Set(state.roads);
+  const open = openRoads(state);
+  const roads = () => open;
+  /** Finds another way for anyone whose road has just been torn open. */
+  const rerouted = (unit: Unit): Unit => {
+    if (state.broken.length === 0 || !unit.route.some((cell) => !open.has(cell))) return unit;
+    const last = unit.route.at(-1) as number;
+    return { ...unit, route: findRoute(open, [under(unit)], [last]) ?? [], mode: 'back' };
+  };
   const moved = state.units
+    .map(rerouted)
     .map((unit) => moveUnit(state, lots, roads, unit))
     .filter((unit) => unit !== undefined);
   return dispatch({ ...state, units: moved });

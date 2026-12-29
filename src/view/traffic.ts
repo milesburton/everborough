@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { GRID } from '../config.ts';
+import { openRoads } from '../sim/fault.ts';
 import { pick } from '../sim/random.ts';
 import type { Terrain } from '../sim/terrain.ts';
 import type { CityState } from '../sim/types.ts';
@@ -74,6 +75,8 @@ export const createTraffic = (models: Models, terrain: Terrain) => {
   const layer = createInstances(models, group);
   let cars: readonly Car[] = [];
   let roads: readonly number[] = [];
+  let built: readonly number[] | undefined;
+  let torn = '';
   let network: ReadonlySet<number> = new Set();
 
   const exitFrom = (cell: number, from: number): number => {
@@ -97,9 +100,12 @@ export const createTraffic = (models: Models, terrain: Terrain) => {
   };
 
   const update = (state: CityState, dt: number): void => {
-    if (state.roads !== roads) {
-      roads = state.roads;
-      network = new Set(roads);
+    const gaps = state.broken.map(({ cell }) => cell).join();
+    if (state.roads !== built || gaps !== torn) {
+      built = state.roads;
+      torn = gaps;
+      network = openRoads(state);
+      roads = [...network];
       cars = cars.filter((car) => network.has(car.cell) && network.has(car.cell + car.to));
     }
     const wanted =

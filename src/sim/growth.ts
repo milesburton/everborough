@@ -62,11 +62,14 @@ export const growLot = (
   state: CityState,
   lot: Lot,
   burning: readonly Lot[],
+  /** Roads that can be driven on. */
   roads: ReadonlySet<number>,
+  /** Cells the ground opened under today. */
+  opening: ReadonlySet<number>,
 ): Lot => {
   const weather = damageTo(state, lot);
   if (weather && weather !== 'fire') return wreck(state, lot, weather);
-  const harm = harmTo(state, lot);
+  const harm = harmTo(state, lot, opening);
   if (harm?.wrecked) return wreck(state, lot, harm.cause);
   if (harm) return ignite(state, lot, harm.cause, 0.55);
   if (weather === 'fire' && lot.status === 'active') return ignite(state, lot, 'fire', 0.4);

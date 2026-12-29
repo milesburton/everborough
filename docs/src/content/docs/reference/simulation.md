@@ -74,12 +74,37 @@ A plot needs a road in front of it to be built on or upgraded. If its road is de
 
 | Each day | Amount |
 | --- | --- |
-| Base income | +£8 |
-| Tax from each resident or job | +£0.02 |
+| Government grant | +£8 |
+| Tax from each resident or job, at the usual 10% | +£0.02 |
 | Everyday services for each resident | −£0.014 |
 | Each station | −£3 |
 | Each park | −£0.40 |
 | Each road tile | −£0.03 |
 
-Money is tight for a small town and stops limiting a large one. The city can go into debt through upkeep, but nothing
-can be built without the cash for it.
+### Taxes
+
+The rate runs from 5% to 15%. Each point below 10% adds 0.03 to every kind of demand, and each point above takes 0.03 away, on
+a scale from −1 to 1. High taxes slow a city rather than emptying it.
+
+### Loans
+
+| Loan | Available once the city has had |
+| --- | --- |
+| £5,000 | Any number of people |
+| £20,000 | 1,000 people |
+| £50,000 | 5,000 people |
+
+Up to two at a time, paid back over three years with 8% interest in total. A loan can be paid off early. On a day the city
+cannot afford, the payment waits, with no penalty.
+
+### A gentle safety net
+
+Money should never end a game:
+
+- Running costs cannot push the city into debt.
+- A town that has run dry gets a £2,500 grant, at most once a year.
+- The automatic mayor raises taxes slightly when money is tight and cuts them when there is plenty. It may take one small
+  loan for an essential station.
+
+Four cities left alone for 17 years all grew past 26,000 people. Between them they needed one grant. The rules are in
+`src/sim/finance.ts`.

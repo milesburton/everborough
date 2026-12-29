@@ -38,13 +38,26 @@
         <p id="lot-why"></p>
       </section>
 
-      <section class="panel" id="report" aria-labelledby="report-title" hidden>
+      <section class="panel side" id="report" aria-labelledby="report-title" hidden>
         <h2 id="report-title">City report</h2>
         <button type="button" id="report-close" aria-label="Close the city report">×</button>
         <h3>What people need</h3>
         <ul id="needs"></ul>
         <h3>Why the city is growing</h3>
         <ul id="plans"></ul>
+      </section>
+
+      <section class="panel side" id="finances" aria-labelledby="finances-title" hidden>
+        <h2 id="finances-title">Finances</h2>
+        <button type="button" id="finances-close" aria-label="Close finances">×</button>
+        <label for="tax">Tax rate <strong id="tax-rate"></strong></label>
+        <input type="range" id="tax" min="5" max="15" step="1" aria-describedby="tax-note" />
+        <p id="tax-note"></p>
+        <dl id="budget"></dl>
+        <h3>Loans</h3>
+        <p>Paid back over three years, with 8% interest in total.</p>
+        <ul id="loans"></ul>
+        <div id="loan-offers"></div>
       </section>
 
       <div class="dock">
@@ -63,7 +76,8 @@
       </section>
       <section class="panel controls" aria-label="Controls">
         <button type="button" id="build-toggle" aria-expanded="false" aria-controls="build">Build</button>
-        <button type="button" id="report-toggle" aria-expanded="false" aria-controls="report">City report</button>
+        <button type="button" id="report-toggle" aria-expanded="false" aria-controls="report">Report</button>
+        <button type="button" id="finances-toggle" aria-expanded="false" aria-controls="finances">Finances</button>
         <fieldset id="speeds" aria-label="Speed"></fieldset>
         <fieldset aria-label="Zoom">
           <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
@@ -71,7 +85,7 @@
         </fieldset>
         <select id="weather" aria-label="Change the weather"><option value="">Weather…</option></select>
         <select id="disaster" aria-label="Start a disaster"><option value="">Disaster…</option></select>
-        <label><input type="checkbox" id="disasters-on" /> Random disasters</label>
+        <label title="Let disasters strike by themselves"><input type="checkbox" id="disasters-on" aria-label="Random disasters" /> Random</label>
         <label><input type="checkbox" id="always-day" /> Always day</label>
         <select id="cities" aria-label="Your saved cities"></select>
         <button type="button" id="new-city">New city</button>

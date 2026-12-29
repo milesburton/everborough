@@ -283,7 +283,7 @@ dd.bad {
   padding-top: 7px;
   border-top: 1px solid var(--line);
 }
-#report {
+.side {
   top: 12px;
   right: 12px;
   width: 330px;
@@ -291,16 +291,16 @@ dd.bad {
   overflow-y: auto;
   z-index: 2;
 }
-#report h2 {
+.side h2 {
   margin: 0;
   font-size: 1.1rem;
 }
-#report h3 {
+.side h3 {
   margin: 12px 0 4px;
   font-size: 0.85rem;
   color: var(--muted);
 }
-#report ul {
+.side ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -308,16 +308,43 @@ dd.bad {
   gap: 5px;
   font-size: 0.85rem;
 }
-#report li button {
+.side li button {
   width: 100%;
   padding: 6px 9px;
   text-align: left;
   font-size: inherit;
 }
-#report-close {
+#report-close,
+#finances-close {
   position: absolute;
   top: 8px;
   right: 8px;
+}
+#finances p {
+  margin: 4px 0 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+#finances label {
+  justify-content: space-between;
+  margin-top: 10px;
+}
+#tax {
+  width: 100%;
+  accent-color: var(--accent);
+}
+#budget {
+  font-size: 0.88rem;
+}
+#budget div:last-child {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+#loan-offers {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
 }
 .dock {
   position: absolute;
@@ -354,7 +381,7 @@ dd.bad {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
 }
 #hint:not([hidden]) {
@@ -473,6 +500,13 @@ dialog button b {
 #start-cancel {
   text-align: center;
 }
+#weather,
+#disaster {
+  width: 112px;
+}
+#cities {
+  max-width: 150px;
+}
 @media (max-width: 620px) {
   #goals li:nth-child(n + 2) {
     display: none;
@@ -480,7 +514,9 @@ dialog button b {
   #balance {
     display: none;
   }
-  .dock:has(#build:not([hidden])) .controls > :is(select, label, #new-city, #report-toggle) {
+  .dock:has(#build:not([hidden]))
+    .controls
+    > :is(select, label, #new-city, #report-toggle, #finances-toggle) {
     display: none;
   }
   .stats {
@@ -491,12 +527,12 @@ dialog button b {
     font-size: 0.75rem;
   }
   #lot,
-  #report {
+  .side {
     left: 12px;
     right: 12px;
     width: auto;
   }
-  #report {
+  .side {
     max-height: 55%;
     z-index: 4;
   }

@@ -15,7 +15,7 @@ description: What can go wrong, who responds, and how the city recovers.
 | Tornado and flood | Weather that also wrecks buildings: see [Weather](/reference/weather/) |
 
 Start one from the **Disaster** menu, or let them happen. Above 1,200 people, one strikes about every two years
-on average. Untick **Random disasters** to stop that, along with accidental house fires. Lightning, tornadoes and
+on average. Untick **Random** to stop that, along with accidental house fires. Lightning, tornadoes and
 floods still come with the weather.
 
 Only one disaster from the first five rows runs at a time.
@@ -23,10 +23,19 @@ Only one disaster from the first five rows runs at a time.
 ## Earthquake
 
 Each one has a magnitude from 5.6 to 7.8 and a fault line up to 60 tiles long. Damage is worst beside the fault and grows
-with the magnitude. In tests on cities of 13,000 to 20,000 people, a 5.7 wrecked about 10 buildings and a 7.6 about 41.
+with the magnitude. In tests on four cities of 13,000 to 20,000 people, quakes of 6.0 to 7.8 cut 7 to 19 road tiles and cost 13 to 43
+buildings. Where the fault runs matters as much as its size.
 
-The main shock lasts eight days. Weaker aftershocks follow over the next two months, and can bring down more buildings. The
-crack in the ground fades over about 18 months. It is only for show: roads that cross it stay open.
+The crack opens outwards from the epicentre over five days, and it is real:
+
+- **Buildings on it collapse.** Others nearby may fall or catch fire during the shock.
+- **Roads it crosses are cut,** and so are bridges. Traffic and emergency crews go another way round, and a station that is
+  cut off cannot help until its road is mended.
+- **Army diggers mend roads** from whichever end they can reach, once the ground stops moving. Council workers do the same
+  on their own, but take 160 days.
+
+Weaker aftershocks follow the eight-day main shock for two months, and can bring down more buildings. The crack closes under
+roads and plots as they are mended. In open country it fades over about 18 months.
 
 Buildings sway, lights flicker and the view shakes. All of that is left out for anyone whose device asks for reduced motion.
 
@@ -57,7 +66,7 @@ them yourself, at any size.
 | Fire station | 180 people | 3 fire engines | Put out fires |
 | Police station | 600 | 2 police cars | Attend each scene. Having police nearby raises land value |
 | Hospital | 900 | 2 ambulances | Rescue people from rubble |
-| Army base | 2,500 | 2 trucks, 4 diggers | Rescue people, then clear rubble |
+| Army base | 2,500 | 2 trucks, 4 diggers | Rescue people, mend roads and clear rubble |
 | Air base | 4,000 | 2 helicopters, 2 jets | Drop water on fierce fires, and fight the saucer |
 
 - The nearest free vehicle goes, including one on its way back from another job.
@@ -93,6 +102,7 @@ count going.
 
 - `src/sim/disasters.ts`: what each disaster does, and how fire spreads between buildings
 - `src/sim/forest.ts` and `src/sim/wildfire.ts`: the woods, and how they burn
+- `src/sim/fault.ts`: the crack, and what it breaks
 - `src/sim/response.ts`: calls, dispatch, routes and vehicles
 - `src/sim/growth.ts`: burning, clearing and rebuilding one plot
 - `src/view/response.ts`: drawing it all

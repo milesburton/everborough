@@ -1,6 +1,6 @@
-import { APP_NAME } from '../config.ts';
+import { APP_NAME, GRID } from '../config.ts';
 import { DISASTER_NAMES } from '../sim/disasters.ts';
-import { dailyBalance } from '../sim/economy.ts';
+import { budgetOf, dailyBalance, LOANS, MAX_LOANS } from '../sim/finance.ts';
 import type { CityState, DisasterKind, WeatherKind } from '../sim/types.ts';
 import { monthOf, WEATHER_NAMES } from '../sim/weather.ts';
 import type { SavedCity } from '../storage.ts';
@@ -26,12 +26,13 @@ export const dateText = (day: number): string => `${MONTHS[monthOf(day)]}, year 
 export const alertFor = (
   state: CityState,
 ): { readonly text: string; readonly x: number; readonly z: number } | undefined => {
-  const { disaster, lots, units, weather, blazes } = state;
+  const { disaster, lots, units, weather, blazes, broken } = state;
   const fires = lots.filter((lot) => lot.status === 'burning');
   const ruins = lots.filter((lot) => lot.status === 'ruined');
   const trapped = ruins.reduce((sum, lot) => sum + (lot.trapped ?? 0), 0);
   const lot = fires[0] ?? ruins[0];
-  const spot = disaster ?? weather.funnel ?? (lot ? { x: lot.x + 1, z: lot.z + 1 } : undefined);
+  const gap = broken[0] && { x: broken[0].cell % GRID, z: Math.floor(broken[0].cell / GRID) };
+  const spot = disaster ?? weather.funnel ?? (lot ? { x: lot.x + 1, z: lot.z + 1 } : gap);
   if (!spot) return undefined;
   const title = disaster
     ? `${disaster.magnitude ? `Magnitude ${disaster.magnitude} ` : ''}${disaster.magnitude ? DISASTER_NAMES[disaster.kind].toLowerCase() : DISASTER_NAMES[disaster.kind]}`
@@ -44,6 +45,7 @@ export const alertFor = (
     blazes.length ? `${(blazes.length * 9).toLocaleString('en-GB')} tiles of woodland alight` : '',
     fires.length ? `${fires.length} on fire` : '',
     ruins.length ? `${ruins.length} wrecked` : '',
+    broken.length ? `${broken.length} road${broken.length === 1 ? '' : 's'} cut` : '',
     trapped ? `${trapped} to rescue` : '',
     units.length ? `${units.length} crew${units.length === 1 ? '' : 's'} out` : '',
   ].filter(Boolean);
@@ -62,6 +64,9 @@ export interface HudActions {
   readonly newCity: (start: Start) => void;
   readonly setAutoMayor: (on: boolean) => void;
   readonly undo: () => void;
+  readonly setTax: (rate: number) => void;
+  readonly takeLoan: (amount: number) => void;
+  readonly repayLoan: (id: number) => void;
   /** The building panel was opened or closed. */
   readonly building: (open: boolean) => void;
   readonly openCity: (seed: number) => void;
@@ -282,6 +287,87 @@ export const createHud = (actions: HudActions) => {
   reportToggle.addEventListener('click', () => showReport(Boolean(report.hidden)));
   element('report-close').addEventListener('click', () => showReport(false));
 
+  const finances = element('finances');
+  const financesToggle = element('finances-toggle');
+  const showFinances = (open: boolean): void => {
+    finances.hidden = !open;
+    financesToggle.setAttribute('aria-expanded', String(open));
+    if (open) showReport(false);
+  };
+  financesToggle.addEventListener('click', () => showFinances(Boolean(finances.hidden)));
+  reportToggle.addEventListener('click', () => showFinances(false));
+  element('finances-close').addEventListener('click', () => showFinances(false));
+  const tax = element<HTMLInputElement>('tax');
+  tax.addEventListener('input', () => actions.setTax(Number(tax.value)));
+  const offers = LOANS.map(({ amount, from }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.addEventListener('click', () => actions.takeLoan(amount));
+    element('loan-offers').append(button);
+    return { amount, from, button };
+  });
+  const pounds = (n: number): string => `£${Math.round(n).toLocaleString('en-GB')}`;
+  let loansShown = '';
+  const updateFinances = (state: CityState): void => {
+    if (finances.hidden) return;
+    const budget = budgetOf(state);
+    if (document.activeElement !== tax || state.autoMayor) tax.value = String(state.taxRate);
+    tax.disabled = state.autoMayor;
+    element('tax-rate').textContent = `${state.taxRate}%`;
+    element('tax-note').textContent = state.autoMayor
+      ? 'Set by the automatic mayor.'
+      : state.taxRate > 11
+        ? 'High taxes put some people off moving here.'
+        : state.taxRate < 9
+          ? 'Low taxes attract people and business.'
+          : 'A fair rate.';
+    const lines: readonly (readonly [string, number])[] = [
+      ['Taxes', budget.tax],
+      ['Government grant', budget.grant],
+      ['Schools and services', -budget.people],
+      ['Emergency stations', -budget.stations],
+      ['Roads', -budget.roads],
+      ['Parks', -budget.parks],
+      ['Loan payments', -budget.loans],
+    ];
+    element('budget').replaceChildren(
+      ...[...lines.filter(([, amount]) => Math.abs(amount) >= 0.5), ['Each day', budget.total] as const].map(
+        ([label, amount]) => {
+          const row = document.createElement('div');
+          const name = document.createElement('dt');
+          const value = document.createElement('dd');
+          name.textContent = label;
+          value.textContent = `${amount < 0 ? '−' : '+'}${pounds(Math.abs(amount))}`;
+          row.append(name, value);
+          return row;
+        },
+      ),
+    );
+    for (const { amount, from, button } of offers) {
+      const locked = state.peak < from;
+      button.disabled = locked || state.loans.length >= MAX_LOANS;
+      const label = locked
+        ? `${pounds(amount)} at ${from.toLocaleString('en-GB')} people`
+        : `Borrow ${pounds(amount)}`;
+      if (button.textContent !== label) button.textContent = label;
+    }
+    const key = state.loans.map(({ id, owed }) => `${id}:${Math.ceil(owed)}:${state.funds >= owed}`).join();
+    if (key === loansShown) return;
+    loansShown = key;
+    element('loans').replaceChildren(
+      ...state.loans.map(({ id, owed }) => {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = `Pay off ${pounds(Math.ceil(owed))}`;
+        button.disabled = state.funds < owed;
+        button.addEventListener('click', () => actions.repayLoan(id));
+        item.append(button);
+        return item;
+      }),
+    );
+  };
+
   interface Entry {
     readonly text: string;
     readonly x: number;
@@ -352,6 +438,7 @@ export const createHud = (actions: HudActions) => {
     showSpeed,
     showLot,
     showGoals,
+    updateFinances,
     updateReport,
     isReportOpen,
     progress,

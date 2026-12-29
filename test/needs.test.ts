@@ -75,7 +75,14 @@ describe('local needs', () => {
       (lot) => command?.type === 'buildService' && lot.id === command.lot,
     ) as Lot;
     expect(peopleHelped(without.lots, 'hospital', site)).toBeGreaterThan(without.population * 0.5);
-    expect(mayorCommands({ ...without, day, funds: 100 }, world.terrain, world.plan)).toEqual([]);
+    // Short of money, it borrows once, and otherwise saves up.
+    const short = { ...without, day, funds: 100 };
+    expect(mayorCommands(short, world.terrain, world.plan).map(({ type }) => type)).toEqual([
+      'takeLoan',
+      'buildService',
+    ]);
+    const indebted = applyCommand(short, world.terrain, { type: 'takeLoan', amount: 5000 });
+    expect(mayorCommands({ ...indebted, funds: 100 }, world.terrain, world.plan)).toEqual([]);
   });
 
   it('puts most new industry and shops within reach of whoever lacks them', () => {

@@ -67,7 +67,7 @@ export interface Unit {
   readonly kind: UnitKind;
   /** The station's lot, or 0 for help from outside the borough. */
   readonly home: number;
-  /** The lot it was sent to, 0 for the saucer, or a woodland patch as -(patch + 1). */
+  /** The lot it was sent to, 0 for the saucer, a woodland patch as -(patch + 1), or a broken road. */
   readonly target: number;
   readonly mode: 'out' | 'working' | 'back';
   /** Road cells still to drive, nearest first. Empty for aircraft. */
@@ -82,6 +82,18 @@ export type DisasterKind = 'fire' | 'wildfire' | 'earthquake' | 'meteor' | 'sauc
 export interface Blaze {
   readonly patch: number;
   readonly fuel: number;
+}
+
+export interface Breakage {
+  readonly cell: number;
+  /** How far mending has got, 0 to 1. */
+  readonly repair: number;
+}
+
+export interface Loan {
+  readonly id: number;
+  readonly owed: number;
+  readonly daily: number;
 }
 
 /** The scar an earthquake leaves in the ground. */
@@ -172,6 +184,13 @@ export interface CityState {
   /** Burnt woodland patches, and the day each went out. */
   readonly scorched: readonly (readonly [number, number])[];
   readonly fault?: Fault;
+  /** Road cells the ground has torn open. */
+  readonly broken: readonly Breakage[];
+  /** Percent. */
+  readonly taxRate: number;
+  readonly loans: readonly Loan[];
+  /** The day of the last emergency grant. */
+  readonly rescued?: number;
   /** Goals met, by id. */
   readonly goals: readonly string[];
   /** The most people the city has ever had. */
@@ -194,6 +213,9 @@ export type Command =
   | { readonly type: 'placeService'; readonly site: LotSite; readonly service: Service }
   | { readonly type: 'cancelBuild'; readonly roads: readonly number[]; readonly lots: readonly number[] }
   | { readonly type: 'setAutoMayor'; readonly enabled: boolean }
+  | { readonly type: 'setTax'; readonly rate: number }
+  | { readonly type: 'takeLoan'; readonly amount: number }
+  | { readonly type: 'repayLoan'; readonly loan: number }
   | { readonly type: 'setWeather'; readonly kind: WeatherKind }
   | { readonly type: 'buildService'; readonly lot: number; readonly service: Service; readonly why?: Reason }
   | { readonly type: 'startDisaster'; readonly kind: DisasterKind }

@@ -11,11 +11,11 @@ description: What is done and what could come next.
 4. Disasters, emergency services, and several saved cities
 5. Player tools, and a town centre start
 6. Building details, named districts with their own needs, and reasons for growth
-7. Goals, wildfires, and earthquakes along a fault
+7. Goals, wildfires, and earthquakes that tear the city open
+8. Taxes and loans
 
 ## Next
 
-- Setting taxes, and loans when money runs out
 - Showing land value, demand and emergency cover on the map
 
 ## The long arc

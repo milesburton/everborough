@@ -1,6 +1,7 @@
 import { GRID } from '../config.ts';
 import { roadCost } from './commands.ts';
 import { COST, capacity } from './economy.ts';
+import { dailyBalance, LOANS, TAX } from './finance.ts';
 import { cellsOf, cellsTaken } from './lots.ts';
 import {
   COVER,
@@ -129,8 +130,12 @@ const fromCentre = (lot: Lot): number => Math.hypot(lot.x - GRID / 2, lot.z - GR
  * Returns undefined when no station is needed, and nothing while saving up for one.
  */
 const serviceCommand = (state: CityState): readonly Command[] | undefined => {
-  const affordable = (command: Command): readonly Command[] =>
-    state.funds >= COST.service * 1.2 ? [command] : [];
+  const affordable = (command: Command): readonly Command[] => {
+    if (state.funds >= COST.service * 1.2) return [command];
+    // A growing town can borrow for something this important instead of waiting years.
+    const canBorrow = state.loans.length === 0 && dailyBalance(state) > 8;
+    return canBorrow ? [{ type: 'takeLoan', amount: LOANS[0]?.amount ?? 0 }, command] : [];
+  };
   const free = plotsForStations(state);
   for (const cover of COVERS) {
     if (state.population < COVER[cover].from) continue;
@@ -158,6 +163,24 @@ const serviceCommand = (state: CityState): readonly Command[] | undefined => {
   return base && site && state.funds >= COST.service * 3
     ? [{ type: 'buildService', lot: site.id, service: base[0], why: { kind: base[0] } }]
     : undefined;
+};
+
+/** Taxes rise a little when money is tight, and fall when there is plenty. */
+const TAX_REVIEW = 120;
+const taxCommand = ({ day, funds, population, taxRate, ...city }: CityState): readonly Command[] => {
+  if (day % TAX_REVIEW !== 0 || population < 200) return [];
+  const balance = dailyBalance({ day, funds, population, taxRate, ...city });
+  const wanted =
+    funds < 500 && balance < 5
+      ? 12
+      : funds > 250_000
+        ? 7
+        : funds > 80_000
+          ? 8
+          : funds > 25_000
+            ? 9
+            : TAX.usual;
+  return wanted === taxRate ? [] : [{ type: 'setTax', rate: taxRate + Math.sign(wanted - taxRate) }];
 };
 
 /** With no land left, small homes make way for whatever a district badly lacks. */
@@ -193,6 +216,8 @@ const redevelop = (state: CityState): readonly Command[] => {
  */
 export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): readonly Command[] => {
   if (!state.autoMayor || state.day % MEETING_EVERY !== 0) return [];
+  const taxes = taxCommand(state);
+  if (taxes.length > 0) return taxes;
   const service = serviceCommand(state);
   if (service) return service;
   const wanted = pressing(state);

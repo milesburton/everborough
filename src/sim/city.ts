@@ -1,7 +1,9 @@
 import { GRID } from '../config.ts';
 import { applyCommand, withItem, withNews } from './commands.ts';
 import { shaking, stepDisaster } from './disasters.ts';
-import { census, dailyBalance, demandFor } from './economy.ts';
+import { census, demandFor } from './economy.ts';
+import { cellsOpening, openRoads, stepRoads } from './fault.ts';
+import { RESCUE, settle, TAX, taxEffect } from './finance.ts';
 import { goalsReached } from './goals.ts';
 import { growLot } from './growth.ts';
 import { mayorCommands } from './mayor.ts';
@@ -38,6 +40,9 @@ export const createCity = (seed: number): CityState => ({
   weather: { kind: 'clear', since: 0, until: 120, river: 0, snow: 0 },
   disasters: true,
   units: [],
+  broken: [],
+  taxRate: TAX.usual,
+  loans: [],
   blazes: [],
   scorched: [],
   goals: [],
@@ -194,12 +199,26 @@ const PROJECTS = {
 };
 
 /** Reports what the mayor just did, where, and why. */
-const announce = (before: CityState, after: CityState, orders: readonly Command[]): CityState => {
+const announce = (start: CityState, end: CityState, orders: readonly Command[]): CityState => {
+  const before = start;
+  const borrowed =
+    end.loans.length > start.loans.length
+      ? withNews(end, 'The mayor has taken a small loan to pay for essential services.')
+      : end;
+  const after =
+    end.taxRate === start.taxRate
+      ? borrowed
+      : withNews(
+          borrowed,
+          end.taxRate > start.taxRate
+            ? `Money is tight, so the mayor has raised taxes to ${end.taxRate}%.`
+            : `The borough is doing well, so the mayor has cut taxes to ${end.taxRate}%.`,
+        );
   const order = orders.find(
     (command) =>
       'why' in command && command.why !== undefined && command.why.kind !== 'park' && !isCornerShop(command),
   );
-  if (!order || !('why' in order) || !order.why || after === before) return after;
+  if (!order || !('why' in order) || !order.why || end === start) return after;
   const why = reasonText(after.seed, order.why);
   const report = (what: string, x: number, z: number): CityState =>
     withItem(after, {
@@ -253,10 +272,12 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     orders,
   );
   const troubled = stepDisaster({ ...planned, scorched: regrow(planned), weather: stepWeather(planned) });
-  const ready = { ...troubled, units: stepUnits(troubled) };
+  const opening = cellsOpening(troubled);
+  const torn = { ...troubled, broken: stepRoads(troubled, opening) };
+  const ready = { ...torn, units: stepUnits(torn) };
   const burning = ready.lots.filter((lot) => lot.status === 'burning');
-  const roads = new Set(ready.roads);
-  const lots = ready.lots.map((lot) => growLot(ready, lot, burning, roads));
+  const roads = openRoads(ready);
+  const lots = ready.lots.map((lot) => growLot(ready, lot, burning, roads, opening));
   const { population, jobs } = census(lots);
   const next: CityState = {
     ...ready,
@@ -264,8 +285,8 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     population,
     jobs,
     peak: Math.max(ready.peak, population),
-    demand: demandFor(population, jobs),
-    funds: ready.funds + dailyBalance({ ...ready, lots, population, jobs }),
+    demand: demandFor(population, jobs, taxEffect(ready.taxRate)),
+    ...settle({ ...ready, lots, population, jobs }),
   };
   const gone = state.disaster?.kind === 'saucer' && !next.disaster;
   const news = [
@@ -278,8 +299,17 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
         ]
       : []),
   ];
+  const helped =
+    next.rescued === next.day
+      ? [`The government has sent £${RESCUE.amount.toLocaleString('en-GB')} to help the town.`]
+      : [];
+  const cutOff =
+    ready.broken.length > state.broken.length && state.broken.length === 0
+      ? ['The ground has opened and roads are cut. Crews are looking for another way round.']
+      : [];
+  const reopened = state.broken.length > 0 && next.broken.length === 0 ? ['Every road has reopened.'] : [];
   const extinguished = state.disaster?.kind === 'wildfire' && !next.disaster ? ['The wildfire is out.'] : [];
-  const reported = [...news, ...extinguished].reduce(withNews, {
+  const reported = [...news, ...extinguished, ...helped, ...cutOff, ...reopened].reduce(withNews, {
     ...next,
     tally: count(next.tally, ready, next),
   });

@@ -1,7 +1,7 @@
 import { GRID } from '../config.ts';
 import { clamp } from './random.ts';
 import { riverDistance } from './terrain.ts';
-import type { CityState, Demand, Lot, Zone } from './types.ts';
+import type { Demand, Lot, Zone } from './types.ts';
 
 export const MAX_LEVEL: Readonly<Record<Zone, number>> = {
   residential: 4,
@@ -44,26 +44,15 @@ export const census = (lots: readonly Lot[]) => ({
 export const demandFor = (
   population: number,
   jobs: { readonly commercial: number; readonly industrial: number },
+  /** Shifts all demand, for example because of taxes. */
+  mood = 0,
 ): Demand => {
-  const gap = (wanted: number, have: number) => clamp((wanted - have) / (have * 0.25 + 30), -1, 1);
+  const gap = (wanted: number, have: number) => clamp((wanted - have) / (have * 0.25 + 30) + mood, -1, 1);
   return {
     residential: gap((jobs.commercial + jobs.industrial) * 2.08 + 45, population),
     commercial: gap(population * 0.26 + 6, jobs.commercial),
     industrial: gap(population * 0.24 + 14, jobs.industrial),
   };
-};
-
-const UPKEEP = { roadCell: 0.03, service: 3, park: 0.4 } as const;
-
-/** What the city earns or loses each day. */
-export const dailyBalance = ({ population, jobs, roads, lots }: CityState): number => {
-  const tax = 8 + population * 0.02 + (jobs.commercial + jobs.industrial) * 0.02;
-  const people = population * 0.014;
-  const standing = lots.reduce(
-    (sum, lot) => sum + (lot.zone === 'service' ? UPKEEP.service : lot.zone === 'park' ? UPKEEP.park : 0),
-    0,
-  );
-  return tax - people - standing - roads.length * UPKEEP.roadCell;
 };
 
 /** How desirable a lot is, from 0 to about 1.4. Denser buildings need higher values. */

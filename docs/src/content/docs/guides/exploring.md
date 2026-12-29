@@ -31,14 +31,19 @@ by, and what it is waiting for before it can grow. **Why here** gives the reason
 
 ## City report
 
-**City report** lists what each district is short of, and why the mayor's latest projects went where they did. Choose any
+**Report** lists what each district is short of, and why the mayor's latest projects went where they did. Choose any
 line to go there. If you run the city yourself, use it to decide what to build next.
+
+## Finances
+
+**Finances** shows what the city earns and spends each day. If you run the city, you can set the tax rate, borrow, and pay
+loans off early. The automatic mayor sets the rate otherwise. You cannot go bankrupt.
 
 ## Controls along the bottom
 
 - **Speed:** pause, normal, fast and very fast. At normal speed a month takes 15 seconds.
 - **Weather:** start any kind of weather now. The seasons take over again when it ends.
-- **Disaster:** start one now. **Random disasters** controls whether they happen by themselves.
+- **Disaster:** start one now. **Random** controls whether they happen by themselves.
 - **Always day:** stops night from falling. The calendar still moves on.
 - **Build:** opens the building tools: see [Building the city](/guides/building/).
 - **City menu:** switch between your saved cities.

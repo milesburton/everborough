@@ -88,6 +88,9 @@ const hud = createHud({
   },
   setAutoMayor: (enabled) => send({ type: 'setAutoMayor', enabled }),
   undo: () => builder?.undo(),
+  setTax: (rate) => send({ type: 'setTax', rate }),
+  takeLoan: (amount) => send({ type: 'takeLoan', amount }),
+  repayLoan: (loan) => send({ type: 'repayLoan', loan }),
   building: (on) => {
     if (!on) builder?.use(undefined);
   },
@@ -225,6 +228,7 @@ const start = async (): Promise<void> => {
         })),
       );
       setPeak(state.peak);
+      hud.updateFinances(state);
     }
     requestAnimationFrame(frame);
   };

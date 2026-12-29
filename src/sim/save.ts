@@ -1,3 +1,4 @@
+import { TAX } from './finance.ts';
 import { GOALS, isMet } from './goals.ts';
 import type { CityState } from './types.ts';
 
@@ -10,6 +11,9 @@ const upgrade = (data: Omit<CityState, 'version'> & { readonly version: number }
     version: 2,
     disasters: data.disasters ?? true,
     units: data.units ?? [],
+    broken: data.broken ?? [],
+    taxRate: data.taxRate ?? TAX.usual,
+    loans: data.loans ?? [],
     blazes: data.blazes ?? [],
     scorched: data.scorched ?? [],
     peak: data.peak ?? data.population,
