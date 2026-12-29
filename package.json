@@ -17,6 +17,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "deploy": "deploy/deploy.sh",
     "check": "npm run lint && npm run typecheck && npm test",
     "assets": "node tools/pack-assets.ts",
     "assets:response": "node tools/pack-response.ts",

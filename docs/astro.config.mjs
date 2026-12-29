@@ -37,6 +37,7 @@ export default defineConfig({
           items: [
             { label: 'Commands drive the city', slug: 'decisions/commands' },
             { label: 'Static, with no backend', slug: 'decisions/static' },
+            { label: 'Proposal: eras', slug: 'decisions/eras' },
           ],
         },
       ],

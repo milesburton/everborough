@@ -17,6 +17,11 @@ description: What is done and what could come next.
 - Setting taxes, and loans when money runs out
 - Showing land value, demand and emergency cover on the map
 
+## The long arc
+
+The city will modernise, build a spaceport and leave Earth, and nature will take the land back: see
+[the eras proposal](/decisions/eras/).
+
 ## Later
 
 - Power and water

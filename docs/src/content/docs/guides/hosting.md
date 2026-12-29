@@ -16,6 +16,19 @@ npm run build
 npx vite preview --host
 ```
 
+## On your own server
+
+`npm run deploy` builds the app, copies it to a server and restarts it as a systemd service:
+
+```sh
+EVERBOROUGH_HOST=user@host npm run deploy
+```
+
+The server needs Node 22.18 or later, and the user needs `sudo`. The service listens on `127.0.0.1:8791`, so put a reverse
+proxy with HTTPS in front of it. `/health` answers `ok` for monitoring. The files are in `deploy/`.
+
+Each web address has its own saves, so cities from a local preview do not appear on the server.
+
 ## Going public
 
 1. Choose a final name and a licence for the code.
