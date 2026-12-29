@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { MOUSE, PerspectiveCamera, TOUCH, Vector3 } from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { GRID } from '../config.ts';
 
@@ -13,7 +13,7 @@ const PAN: Readonly<Record<string, readonly [number, number]>> = {
   ArrowRight: [1, 0],
 };
 
-/** Drag to move, wheel or pinch to zoom, right-drag to turn, plus WASD, Q/E and +/-. */
+/** Drag to move, wheel or pinch to zoom, right-drag to turn, plus WASD, Q/E and Page Up/Down. */
 export const createCamera = (canvas: HTMLElement) => {
   const camera = new PerspectiveCamera(38, 1, 0.5, 900);
   const middle = GRID / 2;
@@ -68,8 +68,8 @@ export const createCamera = (canvas: HTMLElement) => {
       }
       if (code === 'KeyQ') turn(-dt * 1.3);
       if (code === 'KeyE') turn(dt * 1.3);
-      if (code === 'Equal' || code === 'NumpadAdd') zoom(1 - dt * 1.4);
-      if (code === 'Minus' || code === 'NumpadSubtract') zoom(1 + dt * 1.4);
+      if (code === 'NumpadAdd' || code === 'PageUp') zoom(1 - dt * 1.4);
+      if (code === 'NumpadSubtract' || code === 'PageDown') zoom(1 + dt * 1.4);
     }
     const kept = controls.target.clone().clamp(new Vector3(-5, 0, -5), new Vector3(GRID + 5, 0, GRID + 5));
     camera.position.add(kept.clone().sub(controls.target));
@@ -77,5 +77,10 @@ export const createCamera = (canvas: HTMLElement) => {
     controls.update();
     camera.position.y = Math.max(camera.position.y, 1.2);
   };
-  return { camera, controls, update, zoom };
+  /** While building, the left button and a single finger draw instead of moving the view. */
+  const setBuilding = (on: boolean): void => {
+    controls.mouseButtons.LEFT = on ? null : MOUSE.PAN;
+    controls.touches.ONE = on ? null : TOUCH.PAN;
+  };
+  return { camera, controls, update, zoom, setBuilding };
 };

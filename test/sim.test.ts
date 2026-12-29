@@ -1,13 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GRID } from '../src/config.ts';
 import { advance, createCity, createWorld, tick, type World } from '../src/sim/city.ts';
-import { applyCommand } from '../src/sim/commands.ts';
+import { applyCommand, attempt } from '../src/sim/commands.ts';
 import { census, demandFor, MAX_LEVEL } from '../src/sim/economy.ts';
 import { mayorCommands } from '../src/sim/mayor.ts';
 import { fractal, hash } from '../src/sim/random.ts';
 import { deserialise, serialise } from '../src/sim/save.ts';
 import { cellIndex, heightAt } from '../src/sim/terrain.ts';
-import type { CityState, Lot } from '../src/sim/types.ts';
+import type { CityState, Command, Lot } from '../src/sim/types.ts';
 import { monthOf, weatherOdds } from '../src/sim/weather.ts';
 
 const SEED = 42;
@@ -97,37 +97,42 @@ describe('simulation', () => {
 describe('commands', () => {
   const site = () => world.plan.blocks.find((block) => block.sites.length > 2)?.sites.slice(0, 2) ?? [];
 
-  it('zones free land and charges for it', () => {
-    const next = applyCommand(createCity(SEED), world.terrain, {
-      type: 'zone',
-      zone: 'commercial',
-      sites: site(),
-    });
+  const block = () => world.plan.blocks.find((candidate) => candidate.sites.length > 2);
+  const withRoad = () =>
+    applyCommand(createCity(SEED), world.terrain, { type: 'buildRoad', cells: block()?.roads ?? [] });
+
+  it('zones free land beside a road and charges for it', () => {
+    const start = withRoad();
+    const next = applyCommand(start, world.terrain, { type: 'zone', zone: 'commercial', sites: site() });
     expect(next.lots).toHaveLength(2);
-    expect(next.funds).toBeLessThan(6000);
-    const again = applyCommand(next, world.terrain, { type: 'zone', zone: 'park', sites: site() });
-    expect(again).toBe(next);
+    expect(next.funds).toBeLessThan(start.funds);
+    expect(applyCommand(next, world.terrain, { type: 'zone', zone: 'park', sites: site() })).toBe(next);
   });
 
-  it('refuses roads on hills, on lots and without the money', () => {
+  it('says why it refuses', () => {
     const city = createCity(SEED);
-    const hill = world.terrain.cells.indexOf('hill');
-    expect(applyCommand(city, world.terrain, { type: 'buildRoad', cells: [hill] })).toBe(city);
-    expect(applyCommand(city, world.terrain, { type: 'buildRoad', cells: [-5] })).toBe(city);
+    const why = (from: CityState, command: Command) => {
+      const outcome = attempt(from, world.terrain, command);
+      expect(applyCommand(from, world.terrain, command)).toBe(from);
+      return 'problem' in outcome ? outcome.problem : undefined;
+    };
     const lot = town.lots[0] as Lot;
-    expect(applyCommand(town, world.terrain, { type: 'buildRoad', cells: [cellIndex(lot.x, lot.z)] })).toBe(
-      town,
-    );
-    const broke = { ...city, funds: 1 };
-    const cells = world.plan.blocks[0]?.roads ?? [];
-    expect(applyCommand(broke, world.terrain, { type: 'buildRoad', cells })).toBe(broke);
+    const roads = block()?.roads ?? [];
+    expect(why(city, { type: 'buildRoad', cells: [world.terrain.cells.indexOf('hill')] })).toMatch('steep');
+    expect(why(city, { type: 'buildRoad', cells: [-5] })).toMatch('steep');
+    expect(why(town, { type: 'buildRoad', cells: [cellIndex(lot.x, lot.z)] })).toMatch('in the way');
+    expect(why({ ...city, funds: 1 }, { type: 'buildRoad', cells: roads })).toMatch('money');
+    expect(why(withRoad(), { type: 'buildRoad', cells: roads })).toMatch('already');
+    expect(why(city, { type: 'zone', zone: 'park', sites: site() })).toMatch('beside a road');
+    expect(why(city, { type: 'demolish', cells: [0] })).toMatch('Nothing');
   });
 
-  it('bulldozes a lot', () => {
+  it('demolishes plots and roads', () => {
     const lot = town.lots[0] as Lot;
-    const next = applyCommand(town, world.terrain, { type: 'bulldoze', lot: lot.id });
+    const next = applyCommand(town, world.terrain, { type: 'demolish', cells: [cellIndex(lot.x, lot.z)] });
     expect(next.lots).toHaveLength(town.lots.length - 1);
-    expect(applyCommand(next, world.terrain, { type: 'bulldoze', lot: lot.id })).toBe(next);
+    const road = town.roads[0] as number;
+    expect(applyCommand(town, world.terrain, { type: 'demolish', cells: [road] }).roads).not.toContain(road);
   });
 
   it('lets a player take over from the automatic mayor', () => {

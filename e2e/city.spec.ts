@@ -2,7 +2,12 @@ import { expect, type Page, test } from '@playwright/test';
 
 interface Debug {
   readonly city: {
-    readonly state: { readonly seed: number; readonly day: number; readonly units: readonly unknown[] };
+    readonly state: {
+      readonly seed: number;
+      readonly day: number;
+      readonly roads: readonly number[];
+      readonly lots: readonly unknown[];
+    };
     readonly skip: (days: number) => void;
     readonly setSpeed: (speed: number) => void;
     readonly view: { readonly controls: { readonly target: { x: number; z: number } } };
@@ -51,4 +56,29 @@ test('the city loads, survives a disaster and is there when you come back', asyn
   await ready(page);
   await expect(page.locator('#cities option')).toHaveCount(2);
   expect(problems).toEqual([]);
+});
+
+test('a player can draw a road, zone beside it and undo', async ({ page }) => {
+  await page.goto('/?seed=42&start=build&debug');
+  await ready(page);
+  await expect(page.locator('#build')).toBeVisible();
+  await expect(page.locator('#auto-mayor')).not.toBeChecked();
+  await page.evaluate(() => (window as unknown as Debug).city.setSpeed(0));
+  const size = () =>
+    page.evaluate(() => {
+      const { roads, lots } = (window as unknown as Debug).city.state;
+      return { roads: roads.length, lots: lots.length };
+    });
+  const before = await size();
+
+  await page.keyboard.press('2');
+  await page.mouse.move(700, 180);
+  await page.mouse.down();
+  await page.mouse.move(900, 180);
+  await expect(page.locator('#hint')).toContainText('road tile', { timeout: 30_000 });
+  await page.mouse.up();
+  await expect.poll(async () => (await size()).roads, { timeout: 30_000 }).toBeGreaterThan(before.roads);
+
+  await page.keyboard.press('Control+z');
+  await expect.poll(size, { timeout: 30_000 }).toEqual(before);
 });

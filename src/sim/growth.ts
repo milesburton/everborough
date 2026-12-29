@@ -1,5 +1,6 @@
 import { catchesFire, dampness, harmTo, ignite } from './disasters.ts';
 import { CAPACITY, landValue, MAX_LEVEL, valueNeeded } from './economy.ts';
+import { hasRoad } from './lots.ts';
 import { clamp, hash } from './random.ts';
 import { crewsAt } from './response.ts';
 import type { Cause, CityState, Lot } from './types.ts';
@@ -52,7 +53,12 @@ const clear = (state: CityState, lot: Lot): Lot => {
 };
 
 /** Moves one lot on by a day: building, upgrading, burning, being wrecked or being cleared. */
-export const growLot = (state: CityState, lot: Lot, burning: readonly Lot[]): Lot => {
+export const growLot = (
+  state: CityState,
+  lot: Lot,
+  burning: readonly Lot[],
+  roads: ReadonlySet<number>,
+): Lot => {
   const weather = damageTo(state, lot);
   if (weather && weather !== 'fire') return wreck(state, lot, weather);
   const harm = harmTo(state, lot);
@@ -68,7 +74,7 @@ export const growLot = (state: CityState, lot: Lot, burning: readonly Lot[]): Lo
     case 'ruined':
       return clear(state, lot);
     case 'empty':
-      return roll < wantedBy(state, lot) * 0.05 ? startBuilding(lot, 1, state) : lot;
+      return roll < wantedBy(state, lot) * 0.05 && hasRoad(roads, lot) ? startBuilding(lot, 1, state) : lot;
     case 'building': {
       const progress = lot.progress + 1 / (14 + lot.level * 12);
       return progress >= 1
@@ -80,7 +86,13 @@ export const growLot = (state: CityState, lot: Lot, burning: readonly Lot[]): Lo
       const settled = state.day - lot.since > SETTLED_DAYS;
       const dated = state.day - lot.since > DATED_DAYS && lot.zone !== 'park' && lot.zone !== 'service';
       if (dated && roll > 0.9994) return startBuilding(lot, lot.level, state);
-      if (!settled || next > MAX_LEVEL[lot.zone] || roll > 0.007 * wantedBy(state, lot)) return lot;
+      if (
+        !settled ||
+        next > MAX_LEVEL[lot.zone] ||
+        roll > 0.007 * wantedBy(state, lot) ||
+        !hasRoad(roads, lot)
+      )
+        return lot;
       return landValue(state.seed, lot, state.lots, state.population) >= valueNeeded(lot.zone, next)
         ? startBuilding(lot, next, state)
         : lot;

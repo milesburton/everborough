@@ -9,7 +9,7 @@ seed ──> world (terrain, street plan)
 commands ──> tick(state, world, commands) ──> next state
    ▲                                             │
    ├── automatic mayor                           ├──> 3D view
-   └── player tools (planned)                    └──> HUD and save
+   └── player tools                              └──> HUD and save
 ```
 
 | Folder | Job |
@@ -26,6 +26,12 @@ commands ──> tick(state, world, commands) ──> next state
 emergency vehicles and recent news. The terrain and street
 plan are worked out from the seed, so they are not saved. A save is the state as text, plus
 what you were looking at: see [Saves](/reference/saves/).
+
+## Building tools
+
+`src/sim/tools.ts` turns a drag into a proposal: a command, the cells to highlight, the cost and any problem. It is pure,
+so it is tested without a browser. `src/ui/builder.ts` handles the pointer and undo, and `src/view/overlay.ts` draws the
+preview.
 
 ## Randomness
 

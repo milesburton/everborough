@@ -9,18 +9,16 @@ description: What is done and what could come next.
 2. Upgrades, traffic, day and night, speed controls
 3. Weather, with damage and rebuilding
 4. Disasters, emergency services, and several saved cities
+5. Player tools, and a town centre start
 
-## Next: player tools
+## Next
 
-The commands exist and are tested. What is missing is the interface:
-
-- draw roads, zone land and bulldoze
-- share the work with the automatic mayor, or switch it off
-- see costs before building, and undo
+- Goals, so building a city yourself has something to aim for
+- Setting taxes, and loans when money runs out
+- Showing land value, demand and emergency cover on the map
 
 ## Later
 
-- Money that matters: taxes, services and loans
 - Power and water
 - A real job for the police, such as closing roads
 - Curved roads and more varied street plans

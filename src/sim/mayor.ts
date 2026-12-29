@@ -1,5 +1,7 @@
 import { GRID } from '../config.ts';
+import { roadCost } from './commands.ts';
 import { COST } from './economy.ts';
+import { cellsOf, cellsTaken } from './lots.ts';
 import type { Block, Plan } from './plan.ts';
 import { hash } from './random.ts';
 import type { Terrain } from './terrain.ts';
@@ -110,11 +112,13 @@ export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): r
   if (!wanted) return [];
 
   const roads = new Set(state.roads);
-  const zoned = new Set(state.lots.map((lot) => lot.z * GRID + lot.x));
+  const taken = cellsTaken(state.lots);
   const reachable = plan.blocks.filter(
     (block) =>
       block.sites.length > 0 &&
-      !block.sites.some((site) => zoned.has(site.z * GRID + site.x)) &&
+      // A player may have built across the plan, so only open blocks that are still clear.
+      !block.roads.some((cell) => taken.has(cell)) &&
+      !block.sites.some((site) => cellsOf(site).some((cell) => taken.has(cell) || roads.has(cell))) &&
       (roads.size === 0 || block.roads.some((cell) => roads.has(cell))),
   );
   const crossing = plan.bridges.find(
@@ -123,10 +127,12 @@ export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): r
       roads.has(bridge.roads[0] as number) !== roads.has(bridge.roads.at(-1) as number),
   );
   const price = (cells: readonly number[]) =>
-    cells
-      .filter((cell) => !roads.has(cell))
-      .reduce((sum, cell) => sum + (terrain.cells[cell] === 'water' ? COST.bridgeCell : COST.roadCell), 0);
-  if (crossing && price(crossing.roads) < state.funds) return [{ type: 'buildRoad', cells: crossing.roads }];
+    roadCost(
+      terrain,
+      cells.filter((cell) => !roads.has(cell)),
+    );
+  if (crossing && price(crossing.roads) < state.funds && !crossing.roads.some((cell) => taken.has(cell)))
+    return [{ type: 'buildRoad', cells: crossing.roads }];
 
   const affordable = reachable.filter(
     (block) => price(block.roads) + block.sites.length * COST.lot < state.funds,

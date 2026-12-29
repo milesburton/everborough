@@ -3,7 +3,7 @@ title: Everborough
 description: A procedurally generated 3D city that slowly evolves in your browser.
 ---
 
-Everborough is a 3D city that builds itself. A village appears beside a river, spreads into suburbs and
+Everborough is a 3D city you can build, or leave to build itself. Left alone, a village appears beside a river, spreads into suburbs and
 industry, and over about 17 in-game years grows into a city with a skyline. Weather comes with the
 seasons, and some of it does damage.
 
@@ -20,7 +20,10 @@ server: everything runs in your browser and is saved there.
 - Fires, earthquakes, meteors and an alien saucer, met by fire, police, ambulance, army and air force crews
 - Several cities saved in your browser, reopened exactly as you left them
 - Day and night, traffic, street lamps and lit windows
+- Tools to draw roads, zone land, place emergency services and demolish
 - Moving, zooming and turning the view, and clicking a plot to see what is there
 
-You cannot build anything yourself yet. The simulation is ready for it: see
-[Commands drive the city](/decisions/commands/) and the [roadmap](/reference/roadmap/).
+## Two ways to start
+
+- **Build it yourself:** a town centre and £12,000. See [Building the city](/guides/building/).
+- **Watch it grow:** an automatic mayor does the work. You can step in at any time.

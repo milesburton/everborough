@@ -1,6 +1,6 @@
 import { APP_NAME } from '../config.ts';
 import { DISASTER_NAMES } from '../sim/disasters.ts';
-import { capacity } from '../sim/economy.ts';
+import { capacity, dailyBalance } from '../sim/economy.ts';
 import { SERVICE_NAMES } from '../sim/response.ts';
 import type { CityState, DisasterKind, Lot, WeatherKind, Zone } from '../sim/types.ts';
 import { monthOf, WEATHER_NAMES } from '../sim/weather.ts';
@@ -92,13 +92,20 @@ export const alertFor = (
   return { text: [title, ...parts].join(' · '), x: spot.x, z: spot.z };
 };
 
+/** Run by the automatic mayor, or a bare town centre for the player to build out. */
+export type Start = 'watch' | 'build';
+
 export interface HudActions {
   readonly setSpeed: (speed: number) => void;
   readonly setWeather: (kind: WeatherKind) => void;
   readonly setAlwaysDay: (on: boolean) => void;
   readonly startDisaster: (kind: DisasterKind) => void;
   readonly setDisasters: (on: boolean) => void;
-  readonly newCity: () => void;
+  readonly newCity: (start: Start) => void;
+  readonly setAutoMayor: (on: boolean) => void;
+  readonly undo: () => void;
+  /** The building panel was opened or closed. */
+  readonly building: (open: boolean) => void;
   readonly openCity: (seed: number) => void;
   readonly goTo: (x: number, z: number) => void;
   readonly zoom: (factor: number) => void;
@@ -165,17 +172,46 @@ export const createHud = (actions: HudActions) => {
   element('zoom-in').addEventListener('click', () => actions.zoom(0.75));
   element('zoom-out').addEventListener('click', () => actions.zoom(1.33));
 
-  const fresh = element<HTMLButtonElement>('new-city');
-  let armed = 0;
+  const dialog = element<HTMLDialogElement>('start');
   let full = false;
-  fresh.addEventListener('click', () => {
-    if (!full || Date.now() - armed < 4000) return actions.newCity();
-    armed = Date.now();
-    fresh.textContent = 'Replace oldest city?';
-    setTimeout(() => {
-      fresh.textContent = 'New city';
-    }, 4000);
+  const askStart = (first: boolean): void => {
+    element('start-cancel').hidden = first;
+    element('start-kept').hidden = first;
+    element('start-warning').hidden = first || !full;
+    dialog.showModal();
+  };
+  element('new-city').addEventListener('click', () => askStart(false));
+  element('start-cancel').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', () => {
+    if (element('start-cancel').hidden) actions.newCity('watch');
   });
+  for (const start of ['build', 'watch'] as const)
+    element(`start-${start}`).addEventListener('click', () => {
+      dialog.close();
+      actions.newCity(start);
+    });
+
+  const panel = element('build');
+  const toggle = element('build-toggle');
+  const showBuild = (open: boolean): void => {
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  toggle.addEventListener('click', () => {
+    showBuild(Boolean(panel.hidden));
+    actions.building(!panel.hidden);
+  });
+  const mayor = element<HTMLInputElement>('auto-mayor');
+  mayor.addEventListener('change', () => actions.setAutoMayor(mayor.checked));
+  const undo = element<HTMLButtonElement>('undo');
+  undo.addEventListener('click', actions.undo);
+  const hint = element('hint');
+  const showHint = (text: string, isProblem = false): void => {
+    hint.hidden = text === '';
+    element('news').hidden = text !== '';
+    if (hint.textContent !== text) hint.textContent = text;
+    hint.classList.toggle('problem', isProblem);
+  };
 
   const card = element('lot');
   const bars = {
@@ -190,6 +226,11 @@ export const createHud = (actions: HudActions) => {
       `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor((hour % 1) * 6) * 10).padStart(2, '0')}`;
     element('population').textContent = state.population.toLocaleString('en-GB');
     element('funds').textContent = `£${Math.round(state.funds).toLocaleString('en-GB')}`;
+    const balance = Math.round(dailyBalance(state));
+    element('balance').textContent =
+      `${balance < 0 ? '−' : '+'}£${Math.abs(balance).toLocaleString('en-GB')} a day`;
+    element('balance').classList.toggle('loss', balance < 0);
+    mayor.checked = state.autoMayor;
     element('sky').textContent = WEATHER_NAMES[state.weather.kind];
     element('news').textContent = state.news[0]
       ? `${dateText(state.news[0].day)}: ${state.news[0].text}`
@@ -242,5 +283,21 @@ export const createHud = (actions: HudActions) => {
   const showAlwaysDay = (on: boolean): void => {
     day.checked = on;
   };
-  return { update, showSaves, showAlwaysDay, showSpeed, showLot, progress, ready, fail };
+  const setUndo = (available: boolean): void => {
+    undo.disabled = !available;
+  };
+  return {
+    askStart,
+    showBuild,
+    showHint,
+    setUndo,
+    update,
+    showSaves,
+    showAlwaysDay,
+    showSpeed,
+    showLot,
+    progress,
+    ready,
+    fail,
+  };
 };

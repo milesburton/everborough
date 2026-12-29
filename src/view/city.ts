@@ -2,7 +2,7 @@ import { Group } from 'three';
 import { GRID } from '../config.ts';
 import { fractal, hash, pick } from '../sim/random.ts';
 import { cellIndex, heightAt, inGrid, riverDistance, type Terrain } from '../sim/terrain.ts';
-import type { CityState, Lot } from '../sim/types.ts';
+import type { CityState, Facing, Lot, LotSite } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
 import { type Part, partsFor } from './catalog.ts';
 import type { createGround } from './ground.ts';
@@ -28,15 +28,27 @@ const buildingTint = (lot: Lot, part: Part, paint: number): number => {
   return part.structure ? paint : 0xffffff;
 };
 
+const TURNS: Readonly<Record<Facing, number>> = {
+  south: 0,
+  east: Math.PI / 2,
+  north: Math.PI,
+  west: -Math.PI / 2,
+};
+export const turnFor = (facing: Facing): number => TURNS[facing];
+
+/** Turns a position on a lot, where +z faces the road, into a position on the map. */
+export const onLot = (lot: LotSite, x: number, z: number): { readonly x: number; readonly z: number } => {
+  const [cos, sin] = [Math.cos(TURNS[lot.facing]), Math.sin(TURNS[lot.facing])];
+  return { x: lot.x + 1 + x * cos + z * sin, z: lot.z + 1 - x * sin + z * cos };
+};
+
 const lotPlacements = (models: Models, lot: Lot): readonly Placement[] => {
-  const facing = lot.facing === 'south' ? 0 : Math.PI;
-  const sign = lot.facing === 'south' ? 1 : -1;
+  const facing = turnFor(lot.facing);
   const tint = pick(TINTS, hash(lot.id, Math.floor(lot.variant * 1e5), 701));
   return partsFor(models, lot).map((p) => ({
     model: p.model,
-    x: lot.x + 1 + p.x * sign,
+    ...onLot(lot, p.x, p.z),
     y: 0.012,
-    z: lot.z + 1 + p.z * sign,
     turn: facing + p.turn,
     scale: p.scale,
     rise: p.structure && lot.status === 'building' ? 0.04 + lot.progress * 0.96 : 1,

@@ -2,7 +2,7 @@ export type Zone = 'residential' | 'commercial' | 'industrial' | 'park' | 'servi
 export type Service = 'fire' | 'hospital' | 'police' | 'army' | 'airbase';
 export type LotStatus = 'empty' | 'building' | 'active' | 'burning' | 'ruined';
 /** Which side of the lot meets the road. */
-export type Facing = 'north' | 'south';
+export type Facing = 'north' | 'south' | 'east' | 'west';
 export type Cause = 'fire' | 'tornado' | 'flood' | 'earthquake' | 'meteor' | 'saucer';
 
 export interface LotSite {
@@ -130,7 +130,9 @@ export interface CityState {
 export type Command =
   | { readonly type: 'buildRoad'; readonly cells: readonly number[] }
   | { readonly type: 'zone'; readonly sites: readonly LotSite[]; readonly zone: Zone }
-  | { readonly type: 'bulldoze'; readonly lot: number }
+  | { readonly type: 'demolish'; readonly cells: readonly number[] }
+  | { readonly type: 'placeService'; readonly site: LotSite; readonly service: Service }
+  | { readonly type: 'cancelBuild'; readonly roads: readonly number[]; readonly lots: readonly number[] }
   | { readonly type: 'setAutoMayor'; readonly enabled: boolean }
   | { readonly type: 'setWeather'; readonly kind: WeatherKind }
   | { readonly type: 'buildService'; readonly lot: number; readonly service: Service }

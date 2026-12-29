@@ -1,7 +1,7 @@
 import { GRID } from '../config.ts';
 import { clamp } from './random.ts';
 import { riverDistance } from './terrain.ts';
-import type { Demand, Lot, Zone } from './types.ts';
+import type { CityState, Demand, Lot, Zone } from './types.ts';
 
 export const MAX_LEVEL: Readonly<Record<Zone, number>> = {
   residential: 4,
@@ -20,7 +20,14 @@ export const CAPACITY: Readonly<Record<Zone, readonly number[]>> = {
   service: [0, 0],
 };
 
-export const COST = { roadCell: 10, bridgeCell: 60, lot: 25, bulldoze: 20, service: 600 } as const;
+export const COST = {
+  roadCell: 10,
+  bridgeCell: 60,
+  lot: 25,
+  bulldoze: 20,
+  clearRoad: 2,
+  service: 600,
+} as const;
 
 export const capacity = (lot: Lot): number =>
   lot.status === 'active' || lot.status === 'burning' ? (CAPACITY[lot.zone][lot.level] ?? 0) : 0;
@@ -46,11 +53,18 @@ export const demandFor = (
   };
 };
 
-export const dailyBalance = (
-  population: number,
-  jobs: { readonly commercial: number; readonly industrial: number },
-  roads: number,
-): number => population * 0.012 + (jobs.commercial + jobs.industrial) * 0.012 - roads * 0.02 + 8;
+const UPKEEP = { roadCell: 0.03, service: 3, park: 0.4 } as const;
+
+/** What the city earns or loses each day. */
+export const dailyBalance = ({ population, jobs, roads, lots }: CityState): number => {
+  const tax = 8 + population * 0.02 + (jobs.commercial + jobs.industrial) * 0.02;
+  const people = population * 0.014;
+  const standing = lots.reduce(
+    (sum, lot) => sum + (lot.zone === 'service' ? UPKEEP.service : lot.zone === 'park' ? UPKEEP.park : 0),
+    0,
+  );
+  return tax - people - standing - roads.length * UPKEEP.roadCell;
+};
 
 /** How desirable a lot is, from 0 to about 1.4. Denser buildings need higher values. */
 export const landValue = (seed: number, lot: Lot, lots: readonly Lot[], population: number): number => {

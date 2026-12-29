@@ -1,9 +1,12 @@
 import './style.css';
-import { advance, createCity, createWorld, tick } from './sim/city.ts';
+import { GRID } from './config.ts';
+import { advance, createCity, createTown, createWorld, tick } from './sim/city.ts';
 import { applyCommand } from './sim/commands.ts';
 import type { CityState, Command } from './sim/types.ts';
 import { createSaves, MAX_CITIES } from './storage.ts';
-import { createHud } from './ui/hud.ts';
+import { createBuilder } from './ui/builder.ts';
+import { createHud, type Start } from './ui/hud.ts';
+import { createToolbar } from './ui/toolbar.ts';
 import { createView } from './view/scene.ts';
 
 const DAYS_PER_SECOND = 2;
@@ -21,16 +24,30 @@ const seed = Number.isFinite(wantedSeed)
 const saved = saves.load(seed);
 const world = createWorld(seed);
 
-let state: CityState = saved?.state ?? advance(createCity(seed), world, FOUNDING_DAYS);
+const firstVisit = !Number.isFinite(wantedSeed) && saves.list().length === 0;
+const fresh = (): CityState =>
+  parameters.get('start') === 'build'
+    ? createTown(seed, world)
+    : advance(createCity(seed), world, FOUNDING_DAYS);
+
+let state: CityState = saved?.state ?? fresh();
 let speed = saved?.session?.speed ?? 1;
 let hour = saved?.session?.hour ?? 10;
 let alwaysDay = saved?.session?.alwaysDay ?? false;
 let selected: number | undefined;
 
-const send = (command: Command): void => {
+/** Applies a command. Returns whether it changed anything. */
+const send = (command: Command): boolean => {
+  const before = state;
   state = applyCommand(state, world.terrain, command);
+  return state !== before;
 };
+/** Whether a first-time visitor has picked how to start. */
+let chosen = false;
+let leaving = false;
 const save = (): void => {
+  // Until a first-time visitor picks a start, the city behind the dialog is only a backdrop.
+  if (leaving || (firstVisit && !chosen)) return;
   const camera = view
     ? { position: view.camera.position.toArray(), target: view.controls.target.toArray() }
     : saved?.session?.camera;
@@ -42,9 +59,12 @@ const setSpeed = (value: number): void => {
   hud.showSpeed(value);
 };
 /** Opens another city, keeping any other settings in the address. */
-const open = (next: number): void => {
+const open = (next: number, start?: Start): void => {
   save();
+  leaving = true;
   parameters.set('seed', String(next));
+  parameters.delete('start');
+  if (start) parameters.set('start', start);
   location.assign(`${location.pathname}?${parameters}`);
 };
 
@@ -57,8 +77,18 @@ const hud = createHud({
   },
   startDisaster: (kind) => send({ type: 'startDisaster', kind }),
   setDisasters: (enabled) => send({ type: 'setDisasters', enabled }),
-  newCity: () => open(Math.floor(Math.random() * 1e6)),
-  openCity: open,
+  newCity: (start) => {
+    if (firstVisit && start === 'watch' && !chosen) {
+      chosen = true;
+      save();
+    } else open(Math.floor(Math.random() * 1e6), start);
+  },
+  setAutoMayor: (enabled) => send({ type: 'setAutoMayor', enabled }),
+  undo: () => builder?.undo(),
+  building: (on) => {
+    if (!on) builder?.use(undefined);
+  },
+  openCity: (next) => open(next),
   goTo: (x, z) => {
     const { disaster, weather } = state;
     const high = disaster?.kind === 'saucer' || disaster?.kind === 'meteor' || weather.funnel !== undefined;
@@ -73,6 +103,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 let view: Awaited<ReturnType<typeof createView>> | undefined;
+let builder: ReturnType<typeof createBuilder> | undefined;
 
 const start = async (): Promise<void> => {
   const scene = await createView(canvas, world, hud.progress);
@@ -82,22 +113,58 @@ const start = async (): Promise<void> => {
     scene.camera.position.fromArray([...camera.position]);
     scene.controls.target.fromArray([...camera.target]);
   }
+  if (!saved && !state.autoMayor) scene.goTo(GRID / 2, GRID / 2);
   setSpeed(speed);
   hud.showAlwaysDay(alwaysDay);
   save();
+
+  const toolbar = createToolbar(document.getElementById('tools') as HTMLElement, (tool) =>
+    builder?.use(tool),
+  );
+  builder = createBuilder({
+    canvas,
+    view: scene,
+    terrain: world.terrain,
+    state: () => state,
+    send,
+    say: hud.showHint,
+    toolChanged: (tool) => {
+      const help = toolbar.show(tool);
+      hud.showHint(tool ? help : '');
+      selected = undefined;
+    },
+    undoChanged: hud.setUndo,
+  });
+  toolbar.show(undefined);
+  hud.showBuild(!state.autoMayor);
 
   let pressed = { x: 0, y: 0 };
   canvas.addEventListener('pointerdown', ({ clientX, clientY }) => {
     pressed = { x: clientX, y: clientY };
   });
   canvas.addEventListener('pointerup', ({ clientX, clientY, button }) => {
-    if (button !== 0 || Math.hypot(clientX - pressed.x, clientY - pressed.y) > 5) return;
+    if (button !== 0 || builder?.current() || Math.hypot(clientX - pressed.x, clientY - pressed.y) > 5)
+      return;
     const spot = scene.pick(clientX, clientY);
     selected = state.lots.find(
       (lot) => spot && spot.x >= lot.x && spot.x < lot.x + 2 && spot.z >= lot.z && spot.z < lot.z + 2,
     )?.id;
   });
   window.addEventListener('keydown', (event) => {
+    const field = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
+    if (field || document.querySelector('dialog[open]')) return;
+    if ((event.ctrlKey || event.metaKey) && event.code === 'KeyZ') {
+      event.preventDefault();
+      builder?.undo();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === 'Escape') builder?.use(undefined);
+    const shortcut = toolbar.forKey(event.key);
+    if (shortcut) {
+      hud.showBuild(true);
+      builder?.use(shortcut.tool);
+    }
     if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) setSpeed(speed === 0 ? 1 : 0);
   });
 
@@ -116,6 +183,7 @@ const start = async (): Promise<void> => {
   };
   requestAnimationFrame(frame);
   hud.ready();
+  if (firstVisit) hud.askStart(true);
   if (parameters.has('debug')) {
     Object.assign(window, {
       city: {

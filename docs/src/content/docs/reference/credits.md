@@ -27,6 +27,8 @@ seen on 29 December 2026.
 | Helicopter | [Simple helicopter](https://opengameart.org/content/simple-helicopter) on OpenGameArt |
 | Jet | [Medical Jet](https://opengameart.org/content/medical-jet) by rubengc, repainted without its medical markings |
 
+The toolbar pictures are Kenney's own previews, plus a render of the helicopter.
+
 The models were repacked and compressed, and the trees are tinted from turquoise to green. Terrain, water, sky
 and weather are generated in code.
 

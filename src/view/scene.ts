@@ -16,6 +16,7 @@ import { createCityView } from './city.ts';
 import { createEffects } from './effects.ts';
 import { createGround } from './ground.ts';
 import { createAtmosphere } from './materials.ts';
+import { createOverlay } from './overlay.ts';
 import { createResponse } from './response.ts';
 import { createSky } from './sky.ts';
 import { createTraffic } from './traffic.ts';
@@ -45,7 +46,8 @@ export const createView = async (
   const response = createResponse(models, world.terrain, atmosphere, effects.dot);
   const sky = createSky(scene, atmosphere);
   const view = createCamera(canvas);
-  scene.add(ground.group, city.group, traffic.group, effects.group, response.group);
+  const overlay = createOverlay();
+  scene.add(ground.group, city.group, traffic.group, effects.group, response.group, overlay.group);
 
   const resize = (): void => {
     const { clientWidth, clientHeight } = canvas;
@@ -114,8 +116,15 @@ export const createView = async (
     view.camera.position.copy(view.controls.target).add(offset);
   };
 
+  const setBuilding = (on: boolean): void => {
+    view.setBuilding(on);
+    overlay.setActive(on);
+  };
+
   return {
     render,
+    overlay,
+    setBuilding,
     goTo,
     pick,
     zoom: view.zoom,

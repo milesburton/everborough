@@ -15,7 +15,7 @@ import { drive, FLEETS, flies, SPEED } from '../sim/response.ts';
 import type { Terrain } from '../sim/terrain.ts';
 import type { CityState, Lot, Unit, UnitKind } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
-import { BRIDGE_RISE } from './city.ts';
+import { BRIDGE_RISE, onLot, turnFor } from './city.ts';
 import { createInstances, type Placement } from './instances.ts';
 import type { Atmosphere } from './materials.ts';
 
@@ -133,7 +133,6 @@ const createBeacons = (atmosphere: Atmosphere, map: Texture) => {
 /** Vehicles waiting outside their station. */
 const parkedAt = (lot: Lot, units: readonly Unit[]): readonly Placement[] => {
   if (!lot.service || lot.status !== 'active') return [];
-  const sign = lot.facing === 'south' ? 1 : -1;
   const fleet = Object.entries(FLEETS[lot.service]) as readonly (readonly [UnitKind, number])[];
   const waiting = fleet.flatMap(([kind, total]) => {
     const out = units.filter((unit) => unit.home === lot.id && unit.kind === kind).length;
@@ -146,10 +145,9 @@ const parkedAt = (lot: Lot, units: readonly Unit[]): readonly Placement[] => {
     const z = air ? 0.62 - (i % 2) * 0.42 : 0.72;
     return {
       model: MODELS[kind],
-      x: lot.x + 1 + x * sign,
+      ...onLot(lot, x, z),
       y: kind === 'jet' ? 0.13 : kind === 'helicopter' ? 0.16 : 0.02,
-      z: lot.z + 1 + z * sign,
-      turn: sign > 0 ? 0 : Math.PI,
+      turn: turnFor(lot.facing),
       scale: air ? 0.36 : GROUND_SCALE,
     };
   });

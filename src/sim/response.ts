@@ -1,4 +1,5 @@
 import { GRID } from '../config.ts';
+import { frontage } from './lots.ts';
 import type { CityState, Lot, Service, Unit, UnitKind } from './types.ts';
 
 /** How many of each vehicle a station keeps. */
@@ -37,14 +38,7 @@ export const flies = (kind: UnitKind): boolean => FLIES.has(kind);
 const centreOf = (lot: Lot) => ({ x: lot.x + 1, z: lot.z + 1 });
 /** The road cell a vehicle is on. */
 const under = (unit: Unit): number => Math.floor(unit.z) * GRID + Math.floor(unit.x);
-const cellAt = (x: number, z: number): number => z * GRID + x;
 export const cellCentre = (cell: number) => ({ x: (cell % GRID) + 0.5, z: Math.floor(cell / GRID) + 0.5 });
-/** The road cells a lot opens onto. */
-const frontage = (lot: Lot): readonly number[] => {
-  const z = lot.facing === 'north' ? lot.z - 1 : lot.z + 2;
-  return [cellAt(lot.x, z), cellAt(lot.x + 1, z)];
-};
-
 /** The shortest drive from the first usable starting cell to a lot, as a list of road cells. */
 export const findRoute = (
   roads: ReadonlySet<number>,

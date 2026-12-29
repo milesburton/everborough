@@ -14,6 +14,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             { label: 'Exploring the city', slug: 'guides/exploring' },
+            { label: 'Building the city', slug: 'guides/building' },
             { label: 'Developing', slug: 'guides/developing' },
             { label: 'Adding art', slug: 'guides/art' },
             { label: 'Hosting', slug: 'guides/hosting' },

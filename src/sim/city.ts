@@ -1,9 +1,10 @@
+import { GRID } from '../config.ts';
 import { applyCommand, withNews } from './commands.ts';
 import { stepDisaster } from './disasters.ts';
 import { census, dailyBalance, demandFor } from './economy.ts';
 import { growLot } from './growth.ts';
 import { mayorCommands } from './mayor.ts';
-import { createPlan, type Plan } from './plan.ts';
+import { type Block, createPlan, type Plan } from './plan.ts';
 import { SERVICE_NAMES, stepUnits } from './response.ts';
 import { createTerrain, type Terrain } from './terrain.ts';
 import type { CityState, Command, Lot, Tally } from './types.ts';
@@ -37,6 +38,36 @@ export const createCity = (seed: number): CityState => ({
   tally: { rescued: 0, saved: 0, lost: 0, rebuilt: 0 },
   news: [],
 });
+
+const TOWN_FUNDS = 12_000;
+
+/** A small town centre and some money, with nobody in charge: the start of a city you build yourself. */
+export const createTown = (seed: number, { terrain, plan }: World): CityState => {
+  const empty: CityState = { ...createCity(seed), autoMayor: false, funds: 1_000_000 };
+  const fromCentre = ({ x, z, width, depth }: Block) =>
+    Math.hypot(x + width / 2 - GRID / 2, z + depth / 2 - GRID / 2);
+  const [first, ...others] = plan.blocks
+    .filter((block) => block.sites.length >= 4)
+    .toSorted((a, b) => fromCentre(a) - fromCentre(b));
+  const second = others.find((block) => block.roads.some((cell) => first?.roads.includes(cell)));
+  const blocks = [first, second].filter((block) => block !== undefined);
+  const commands = blocks.flatMap((block, b): readonly Command[] => [
+    { type: 'buildRoad', cells: block.roads },
+    {
+      type: 'zone',
+      zone: b === 0 ? 'commercial' : 'residential',
+      sites: block.sites.slice(0, b === 0 ? 3 : 8),
+    },
+    { type: 'zone', zone: b === 0 ? 'residential' : 'park', sites: block.sites.slice(b === 0 ? 3 : 8) },
+  ]);
+  const built = commands.reduce((city, command) => applyCommand(city, terrain, command), empty);
+  const lots = built.lots.map((lot): Lot => ({ ...lot, status: 'active', level: 1, progress: 1 }));
+  const { population, jobs } = census(lots);
+  return withNews(
+    { ...built, lots, population, jobs, demand: demandFor(population, jobs), funds: TOWN_FUNDS },
+    'You are the new mayor. Draw a road, then zone land beside it.',
+  );
+};
 
 const MILESTONES = [
   [100, 'a village'],
@@ -132,7 +163,8 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
   const troubled = stepDisaster({ ...planned, weather: stepWeather(planned) });
   const ready = { ...troubled, units: stepUnits(troubled) };
   const burning = ready.lots.filter((lot) => lot.status === 'burning');
-  const lots = ready.lots.map((lot) => growLot(ready, lot, burning));
+  const roads = new Set(ready.roads);
+  const lots = ready.lots.map((lot) => growLot(ready, lot, burning, roads));
   const { population, jobs } = census(lots);
   const next: CityState = {
     ...ready,
@@ -140,7 +172,7 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     population,
     jobs,
     demand: demandFor(population, jobs),
-    funds: ready.funds + dailyBalance(population, jobs, ready.roads.length),
+    funds: ready.funds + dailyBalance({ ...ready, lots, population, jobs }),
   };
   const gone = state.disaster?.kind === 'saucer' && !next.disaster;
   const news = [

@@ -7,8 +7,8 @@ with a skyline, through storms, fires, earthquakes and the odd alien saucer, wit
 
 ## Status
 
-You can watch, explore and inspect a city, change the weather and start disasters. Cities are saved in your browser. You cannot build yet: that is
-[next](docs/src/content/docs/reference/roadmap.md).
+Build a city yourself from a small town centre, or watch an automatic mayor do it. Cities are saved in your browser.
+The [roadmap](docs/src/content/docs/reference/roadmap.md) lists what is next.
 
 ## Quick start
 

@@ -26,9 +26,10 @@ neighbours, and rain or snow slows it. If the fire goes out first, the building 
 
 ## Who responds
 
-The mayor builds stations as the city grows. Each one takes over a small or vacant plot.
+The automatic mayor builds stations as the city grows, taking over small or vacant plots. If you run the city, you place
+them yourself, at any size.
 
-| Service | First built at | Vehicles | Job |
+| Service | Mayor builds the first at | Vehicles | Job |
 | --- | --- | --- | --- |
 | Fire station | 180 people | 3 fire engines | Put out fires |
 | Police station | 600 | 2 police cars | Attend each scene. No effect on the outcome yet |

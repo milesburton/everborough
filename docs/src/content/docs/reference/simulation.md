@@ -47,7 +47,20 @@ After 900 days a building may be replaced by another of the same size, so an old
 The mayor builds a fire station, police station, hospital, army base and air base as the population grows: see
 [Disasters and emergency services](/reference/disasters/).
 
+## Roads
+
+A plot needs a road in front of it to be built on or upgraded. If its road is demolished, what is already there stays.
+
 ## Money
 
-Residents and jobs bring in tax, and roads cost upkeep. Money limits how fast a young town spreads. It hardly
-matters later, and will need balancing before this becomes a game.
+| Each day | Amount |
+| --- | --- |
+| Base income | +£8 |
+| Tax from each resident or job | +£0.02 |
+| Everyday services for each resident | −£0.014 |
+| Each station | −£3 |
+| Each park | −£0.40 |
+| Each road tile | −£0.03 |
+
+Money is tight for a small town and stops limiting a large one. The city can go into debt through upkeep, but nothing
+can be built without the cash for it.
