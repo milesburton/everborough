@@ -25,6 +25,8 @@ export default defineConfig({
             { label: 'Architecture', slug: 'reference/architecture' },
             { label: 'Simulation rules', slug: 'reference/simulation' },
             { label: 'Weather', slug: 'reference/weather' },
+            { label: 'Disasters and services', slug: 'reference/disasters' },
+            { label: 'Saves', slug: 'reference/saves' },
             { label: 'Credits and licences', slug: 'reference/credits' },
             { label: 'Roadmap', slug: 'reference/roadmap' },
           ],

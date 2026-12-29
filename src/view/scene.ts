@@ -16,6 +16,7 @@ import { createCityView } from './city.ts';
 import { createEffects } from './effects.ts';
 import { createGround } from './ground.ts';
 import { createAtmosphere } from './materials.ts';
+import { createResponse } from './response.ts';
 import { createSky } from './sky.ts';
 import { createTraffic } from './traffic.ts';
 
@@ -41,9 +42,10 @@ export const createView = async (
   const city = createCityView(models, world.terrain, ground);
   const traffic = createTraffic(models, world.terrain);
   const effects = createEffects(atmosphere);
+  const response = createResponse(models, world.terrain, atmosphere, effects.dot);
   const sky = createSky(scene, atmosphere);
   const view = createCamera(canvas);
-  scene.add(ground.group, city.group, traffic.group, effects.group);
+  scene.add(ground.group, city.group, traffic.group, effects.group, response.group);
 
   const resize = (): void => {
     const { clientWidth, clientHeight } = canvas;
@@ -66,7 +68,7 @@ export const createView = async (
     resize();
   };
 
-  const render = (state: CityState, hour: number, dt: number, moving: boolean): void => {
+  const render = (state: CityState, hour: number, dt: number, moving: boolean, ahead: number): void => {
     keepPace(dt);
     atmosphere.uTime.value += dt;
     view.update(dt);
@@ -76,8 +78,17 @@ export const createView = async (
     traffic.update(state, moving ? dt : 0);
     const pixels = renderer.domElement.height * 1.45;
     const flash = effects.update(state, dt, { distance, pixels });
+    const shaking = response.update(state, dt, ahead, pixels, calm.matches);
+    const shake = calm.matches ? 0 : shaking;
     sky.update(hour, state.weather, view.controls.target, distance, dt, calm.matches ? 0 : flash);
+    // The shake moves only this frame, so it never drifts the camera.
+    const still = view.camera.position.clone();
+    const wobble = shake * Math.min(0.5, distance * 0.012);
+    const time = atmosphere.uTime.value;
+    view.camera.position.x += Math.sin(time * 41) * wobble;
+    view.camera.position.y += Math.sin(time * 53) * wobble * 0.6;
     renderer.render(scene, view.camera);
+    view.camera.position.copy(still);
   };
 
   const raycaster = new Raycaster();
@@ -94,5 +105,22 @@ export const createView = async (
     return hit ? { x: Math.floor(hit.x), z: Math.floor(hit.z) } : undefined;
   };
 
-  return { render, pick, zoom: view.zoom, camera: view.camera, controls: view.controls, info: renderer.info };
+  /** Moves the camera over a spot, keeping the angle. */
+  const goTo = (x: number, z: number, high = false): void => {
+    const offset = view.camera.position.clone().sub(view.controls.target);
+    if (high) offset.setY(Math.hypot(offset.x, offset.z) * 0.32);
+    offset.setLength(high ? 44 : Math.min(offset.length(), 26));
+    view.controls.target.set(x, 0, z);
+    view.camera.position.copy(view.controls.target).add(offset);
+  };
+
+  return {
+    render,
+    goTo,
+    pick,
+    zoom: view.zoom,
+    camera: view.camera,
+    controls: view.controls,
+    info: renderer.info,
+  };
 };

@@ -29,6 +29,7 @@ city.state                                       // the current city
 city.skip(360)                                   // move on a year
 city.setHour(21)                                 // night
 city.send({ type: 'setWeather', kind: 'tornado' })
+city.send({ type: 'startDisaster', kind: 'meteor' })
 ```
 
 ## Conventions

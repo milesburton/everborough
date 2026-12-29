@@ -1,10 +1,12 @@
 import { applyCommand, withNews } from './commands.ts';
+import { stepDisaster } from './disasters.ts';
 import { census, dailyBalance, demandFor } from './economy.ts';
 import { growLot } from './growth.ts';
 import { mayorCommands } from './mayor.ts';
 import { createPlan, type Plan } from './plan.ts';
+import { SERVICE_NAMES, stepUnits } from './response.ts';
 import { createTerrain, type Terrain } from './terrain.ts';
-import type { CityState, Command, Lot } from './types.ts';
+import type { CityState, Command, Lot, Tally } from './types.ts';
 import { stepWeather } from './weather.ts';
 
 /** Fixed facts about the map. They follow from the seed, so they are never saved. */
@@ -19,7 +21,7 @@ export const createWorld = (seed: number): World => {
 };
 
 export const createCity = (seed: number): CityState => ({
-  version: 1,
+  version: 2,
   seed,
   day: 60,
   funds: 6000,
@@ -30,6 +32,9 @@ export const createCity = (seed: number): CityState => ({
   jobs: { commercial: 0, industrial: 0 },
   demand: demandFor(0, { commercial: 0, industrial: 0 }),
   weather: { kind: 'clear', since: 0, until: 120, river: 0, snow: 0 },
+  disasters: true,
+  units: [],
+  tally: { rescued: 0, saved: 0, lost: 0, rebuilt: 0 },
   news: [],
 });
 
@@ -50,27 +55,71 @@ const WEATHER_NEWS = {
   fog: 'Thick fog has settled over the streets.',
 } as const;
 
-const headlines = (before: CityState, after: CityState): readonly string[] => {
-  const wrecked = after.lots.filter((lot, i) => {
-    const old: Lot | undefined = before.lots[i];
-    return lot.status === 'ruined' && old?.status !== 'ruined';
+const CAUSE_NEWS = {
+  tornado: 'The tornado is tearing through buildings.',
+  flood: 'Flood water has wrecked a riverside building.',
+  earthquake: 'Buildings are collapsing in the earthquake.',
+  meteor: 'The meteor has landed. Emergency crews are on their way.',
+  saucer: 'The saucer has destroyed a building.',
+  fire: 'Fire has destroyed a building.',
+} as const;
+
+const DISASTER_NEWS = {
+  fire: 'A major fire has broken out.',
+  earthquake: 'An earthquake is shaking the borough!',
+  meteor: 'A meteor is heading for the borough!',
+  saucer: 'An alien saucer has been sighted. The air force is on its way.',
+} as const;
+
+/** Lots whose status changed today, paired with how they were yesterday. */
+const changes = (before: CityState, after: CityState): readonly (readonly [Lot, Lot])[] =>
+  after.lots.flatMap((lot, i) => {
+    const old = before.lots[i];
+    return old && old.status !== lot.status ? [[old, lot] as const] : [];
   });
-  const towers = after.lots.filter(
-    (lot, i) => lot.level === 4 && lot.status === 'active' && before.lots[i]?.status === 'building',
-  );
+
+const headlines = (before: CityState, after: CityState): readonly string[] => {
+  const changed = changes(before, after);
+  const wrecked = changed.filter(([, lot]) => lot.status === 'ruined');
+  const causes = [...new Set(wrecked.flatMap(([, lot]) => (lot.cause ? [lot.cause] : [])))];
+  const alight = changed.filter(([, lot]) => lot.status === 'burning');
+  const opened = changed.filter(([old, lot]) => old.status === 'building' && lot.status === 'active');
+  const station = opened.find(([, lot]) => lot.service);
   const milestone = MILESTONES.find(([size]) => before.population < size && after.population >= size);
   const { kind } = after.weather;
-  const changed = after.weather.since === after.day && kind in WEATHER_NEWS;
+  const newWeather = after.weather.since === after.day && kind in WEATHER_NEWS;
+  const started = after.disaster?.since === after.day ? after.disaster.kind : undefined;
+  const calm = !started && !after.disaster;
   return [
-    ...(changed ? [WEATHER_NEWS[kind as keyof typeof WEATHER_NEWS]] : []),
-    ...(wrecked.some((lot) => lot.cause === 'fire') ? ['Lightning has set a building on fire.'] : []),
-    ...(wrecked.some((lot) => lot.cause === 'tornado') ? ['The tornado is tearing through buildings.'] : []),
-    ...(wrecked.some((lot) => lot.cause === 'flood')
-      ? ['Flood water has wrecked a riverside building.']
-      : []),
-    ...(towers.length > 0 ? ['A new tower has opened.'] : []),
+    ...(newWeather ? [WEATHER_NEWS[kind as keyof typeof WEATHER_NEWS]] : []),
+    ...(opened.some(([, lot]) => lot.level === 4) ? ['A new tower has opened.'] : []),
+    ...(station?.[1].service ? [`${SERVICE_NAMES[station[1].service]} opened.`] : []),
     ...(milestone ? [`Population passes ${milestone[0].toLocaleString('en-GB')}: now ${milestone[1]}.`] : []),
+    ...(changed.some(([old, lot]) => old.status === 'burning' && lot.status === 'active')
+      ? ['Firefighters have saved a building.']
+      : []),
+    ...(calm && alight.length > 0
+      ? [after.weather.strike ? 'Lightning has set a building on fire.' : 'A building is on fire.']
+      : []),
+    ...causes.map((cause) => CAUSE_NEWS[cause]),
+    ...(started ? [DISASTER_NEWS[started]] : []),
   ];
+};
+
+const count = (tally: Tally, before: CityState, after: CityState): Tally => {
+  const changed = changes(before, after);
+  const rescued = before.lots.reduce((sum, old, i) => {
+    const lot = after.lots[i];
+    return old.status === 'ruined' ? sum + Math.max(0, (old.trapped ?? 0) - (lot?.trapped ?? 0)) : sum;
+  }, 0);
+  const total = (test: (old: Lot, lot: Lot) => boolean) =>
+    changed.filter(([old, lot]) => test(old, lot)).length;
+  return {
+    rescued: tally.rescued + rescued,
+    saved: tally.saved + total((old, lot) => old.status === 'burning' && lot.status === 'active'),
+    lost: tally.lost + total((_, lot) => lot.status === 'ruined'),
+    rebuilt: tally.rebuilt + total((old, lot) => old.status === 'ruined' && lot.status === 'building'),
+  };
 };
 
 /** Advances the city by one day. Pure: the same state and commands always give the same result. */
@@ -80,18 +129,31 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     (city, command) => applyCommand(city, world.terrain, command),
     today,
   );
-  const weathered = { ...planned, weather: stepWeather(planned) };
-  const lots = weathered.lots.map((lot) => growLot(weathered, lot));
+  const troubled = stepDisaster({ ...planned, weather: stepWeather(planned) });
+  const ready = { ...troubled, units: stepUnits(troubled) };
+  const burning = ready.lots.filter((lot) => lot.status === 'burning');
+  const lots = ready.lots.map((lot) => growLot(ready, lot, burning));
   const { population, jobs } = census(lots);
   const next: CityState = {
-    ...weathered,
+    ...ready,
     lots,
     population,
     jobs,
     demand: demandFor(population, jobs),
-    funds: weathered.funds + dailyBalance(population, jobs, weathered.roads.length),
+    funds: ready.funds + dailyBalance(population, jobs, ready.roads.length),
   };
-  return headlines(weathered, next).reduce(withNews, next);
+  const gone = state.disaster?.kind === 'saucer' && !next.disaster;
+  const news = [
+    ...headlines(ready, next),
+    ...(gone
+      ? [
+          state.day < (state.disaster?.until ?? 0) - 1
+            ? 'The air force has driven off the saucer!'
+            : 'The saucer has left.',
+        ]
+      : []),
+  ];
+  return news.reduce(withNews, { ...next, tally: count(next.tally, ready, next) });
 };
 
 export const advance = (state: CityState, world: World, days: number): CityState =>

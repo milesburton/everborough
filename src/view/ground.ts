@@ -109,12 +109,14 @@ const PAD: Readonly<Record<Zone, number>> = {
   commercial: 0xa9adb8,
   industrial: 0x9a968f,
   park: 0x79b04c,
+  service: 0xb4b7bf,
 };
 const VACANT: Readonly<Record<Zone, number>> = {
   residential: 0x9db86a,
   commercial: 0x8fa6b5,
   industrial: 0xc0aa6e,
   park: 0x79b04c,
+  service: 0xb4b7bf,
 };
 const EARTH = 0x9c7f5c;
 const SCORCHED = 0x4d4640;

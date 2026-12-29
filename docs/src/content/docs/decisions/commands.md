@@ -13,7 +13,7 @@ directly, player tools would need a second set of rules later.
 ## Decision
 
 - The city is immutable data. `tick` returns a new state.
-- Roads, zoning, demolition and weather changes happen only through a `Command`.
+- Roads, zoning, stations, demolition, weather and disasters happen only through a `Command`.
 - The automatic mayor reads the state and returns commands. It has no special powers.
 - A command that is not allowed leaves the city unchanged.
 

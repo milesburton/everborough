@@ -1,31 +1,54 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-test('the city loads, runs, saves and shows its build date', async ({ page }) => {
+interface Debug {
+  readonly city: {
+    readonly state: { readonly seed: number; readonly day: number; readonly units: readonly unknown[] };
+    readonly skip: (days: number) => void;
+    readonly setSpeed: (speed: number) => void;
+    readonly view: { readonly controls: { readonly target: { x: number; z: number } } };
+  };
+}
+
+const ready = (page: Page) => expect(page.locator('#loading')).toHaveClass(/done/, { timeout: 60_000 });
+const glance = (page: Page) =>
+  page.evaluate(() => {
+    const { state, view } = (window as unknown as Debug).city;
+    return { seed: state.seed, day: state.day, x: Math.round(view.controls.target.x) };
+  });
+
+test('the city loads, survives a disaster and is there when you come back', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
   await page.goto('/?seed=42&debug');
-  await expect(page.locator('#loading')).toHaveClass(/done/, { timeout: 60_000 });
+  await ready(page);
   await expect(page.locator('footer')).toContainText(/Built \d+ \w+ \d{4}/);
   await expect(page.locator('#population')).not.toHaveText('0');
 
-  const day = await page.evaluate(
-    () => (window as unknown as { city: { state: { day: number } } }).city.state.day,
-  );
-  await expect
-    .poll(
-      () => page.evaluate(() => (window as unknown as { city: { state: { day: number } } }).city.state.day),
-      { timeout: 60_000 },
-    )
-    .toBeGreaterThan(day);
-  await page.selectOption('#weather', 'snow');
-  await expect(page.locator('#sky')).toHaveText('Snow', { timeout: 30_000 });
+  const { day } = await glance(page);
+  await expect.poll(async () => (await glance(page)).day, { timeout: 60_000 }).toBeGreaterThan(day);
 
+  await page.selectOption('#disaster', 'fire');
+  await page.evaluate(() => (window as unknown as Debug).city.skip(6));
+  await expect(page.locator('#alert')).toBeVisible({ timeout: 30_000 });
+
+  // Leave with the camera moved and the game paused, then come back without a seed in the address.
+  await page.evaluate(() => {
+    const { city } = window as unknown as Debug;
+    city.setSpeed(0);
+    city.view.controls.target.x = 40;
+  });
+  const left = await glance(page);
   await page.goto('about:blank');
   await page.goto('/?debug');
-  await expect(page.locator('#loading')).toHaveClass(/done/, { timeout: 60_000 });
-  expect(
-    await page.evaluate(() => (window as unknown as { city: { state: { seed: number } } }).city.state.seed),
-  ).toBe(42);
+  await ready(page);
+  expect(await glance(page)).toEqual({ ...left, x: 40 });
+  await expect(page.locator('#speeds button[aria-pressed=true]')).toHaveAttribute('aria-label', 'Pause');
+  await expect(page.locator('#saved')).toContainText('Saved at');
+
+  // Another city does not replace the first.
+  await page.goto('/?seed=7&debug');
+  await ready(page);
+  await expect(page.locator('#cities option')).toHaveCount(2);
   expect(problems).toEqual([]);
 });

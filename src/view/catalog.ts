@@ -1,5 +1,5 @@
 import { hash, pick } from '../sim/random.ts';
-import type { Lot } from '../sim/types.ts';
+import type { Lot, Service } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
 
 /** One model placed on a lot. The lot's centre is the origin and +z faces the road. */
@@ -123,8 +123,24 @@ const FENCES: readonly Part[] = [-0.62, 0, 0.62].flatMap((at) => [
   part('roads/construction-fence', at, -0.93, 1.6, Math.PI / 2),
 ]);
 
+/** Stations leave their forecourt clear for the vehicles parked there. */
+const STATIONS: Readonly<Record<Service, readonly [ModelId, number, number]>> = {
+  fire: ['industrial/building-p', 1.75, 1.05],
+  hospital: ['commercial/building-k', 1.75, 1.1],
+  police: ['commercial/building-e', 1.7, 1],
+  army: ['industrial/building-s', 1.85, 0.95],
+  airbase: ['industrial/building-k', 1.2, 0.75],
+};
+
+const station = (models: Models, service: Service): readonly Part[] => {
+  const [model, width, depth] = STATIONS[service];
+  return [part(model, 0, -0.95 + depth / 2, scaleToFit(models, model, width, depth, 1.3), 0, true)];
+};
+
 const building = (models: Models, lot: Lot): readonly Part[] => {
   switch (lot.zone) {
+    case 'service':
+      return station(models, lot.service ?? 'fire');
     case 'park':
       return greenery(
         lot,
@@ -170,6 +186,7 @@ export const partsFor = (models: Models, lot: Lot): readonly Part[] => {
       return RUBBLE;
     case 'building':
       return lot.zone === 'park' ? building(models, lot) : [...building(models, lot), ...FENCES];
+    case 'burning':
     case 'active':
       return building(models, lot);
   }

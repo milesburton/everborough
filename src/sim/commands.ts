@@ -1,3 +1,4 @@
+import { beginDisaster } from './disasters.ts';
 import { COST } from './economy.ts';
 import { hash } from './random.ts';
 import { groundAt, type Terrain } from './terrain.ts';
@@ -76,6 +77,29 @@ export const applyCommand = (state: CityState, terrain: Terrain, command: Comman
           };
     case 'setAutoMayor':
       return { ...state, autoMayor: command.enabled };
+    case 'buildService': {
+      const lot = state.lots.find((candidate) => candidate.id === command.lot);
+      const free = lot && lot.zone !== 'service' && (lot.status === 'empty' || lot.status === 'active');
+      if (!free || state.funds < COST.service) return state;
+      const station: Lot = {
+        ...lot,
+        zone: 'service',
+        service: command.service,
+        level: 1,
+        status: 'building',
+        progress: 0,
+        since: state.day,
+      };
+      return {
+        ...state,
+        funds: state.funds - COST.service,
+        lots: state.lots.map((other) => (other === lot ? station : other)),
+      };
+    }
+    case 'startDisaster':
+      return beginDisaster(state, command.kind);
+    case 'setDisasters':
+      return { ...state, disasters: command.enabled };
     case 'setWeather':
       return { ...state, weather: beginWeather(state, command.kind) };
   }

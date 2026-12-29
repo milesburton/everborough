@@ -12,7 +12,7 @@ const models: Models = new Map([...shipped].map((id) => [id, { width: 1.3, depth
 
 const lots = (['residential', 'commercial', 'industrial', 'park'] as const).flatMap((zone: Zone) =>
   Array.from({ length: MAX_LEVEL[zone] }, (_, i) => i + 1).flatMap((level) =>
-    (['building', 'active', 'ruined'] as const).flatMap((status: LotStatus) =>
+    (['building', 'active', 'burning', 'ruined'] as const).flatMap((status: LotStatus) =>
       Array.from(
         { length: 40 },
         (_, i): Lot => ({
@@ -49,6 +49,15 @@ describe('catalogue', () => {
       for (const skin of pack.skins ?? [])
         expect(existsSync(`public/models/${pack.id}-${skin}.png`)).toBe(true);
     }
+  });
+});
+
+describe('stations', () => {
+  it.each(['fire', 'hospital', 'police', 'army', 'airbase'] as const)('%s has a real building', (service) => {
+    const lot = { ...(lots[0] as Lot), zone: 'service', status: 'active', service } as Lot;
+    const parts = partsFor(models, lot);
+    expect(parts.length).toBeGreaterThan(0);
+    expect(parts.every((part) => shipped.has(part.model))).toBe(true);
   });
 });
 

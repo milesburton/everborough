@@ -8,6 +8,7 @@ export const MAX_LEVEL: Readonly<Record<Zone, number>> = {
   commercial: 4,
   industrial: 3,
   park: 1,
+  service: 1,
 };
 
 /** Residents or workers in one lot at each level. */
@@ -16,12 +17,13 @@ export const CAPACITY: Readonly<Record<Zone, readonly number[]>> = {
   commercial: [0, 10, 34, 110, 420],
   industrial: [0, 16, 38, 80],
   park: [0, 0],
+  service: [0, 0],
 };
 
-export const COST = { roadCell: 10, bridgeCell: 60, lot: 25, bulldoze: 20 } as const;
+export const COST = { roadCell: 10, bridgeCell: 60, lot: 25, bulldoze: 20, service: 600 } as const;
 
 export const capacity = (lot: Lot): number =>
-  lot.status === 'active' ? (CAPACITY[lot.zone][lot.level] ?? 0) : 0;
+  lot.status === 'active' || lot.status === 'burning' ? (CAPACITY[lot.zone][lot.level] ?? 0) : 0;
 
 const total = (lots: readonly Lot[], zone: Zone): number =>
   lots.reduce((sum, lot) => (lot.zone === zone ? sum + capacity(lot) : sum), 0);

@@ -3,7 +3,7 @@ import { COST } from './economy.ts';
 import type { Block, Plan } from './plan.ts';
 import { hash } from './random.ts';
 import type { Terrain } from './terrain.ts';
-import type { CityState, Command, LotSite, Zone } from './types.ts';
+import type { CityState, Command, Lot, LotSite, Service, Zone } from './types.ts';
 
 /** The mayor makes at most one decision every this many days. */
 const MEETING_EVERY = 12;
@@ -32,7 +32,7 @@ const cheapest = <T>(items: readonly T[], cost: (item: T) => number): T | undefi
   );
 
 /** What to zone next: whatever is most wanted and has the least spare land. */
-const pressing = (state: CityState): Exclude<Zone, 'park'> | undefined => {
+const pressing = (state: CityState): Exclude<Zone, 'park' | 'service'> | undefined => {
   const zones = ['residential', 'commercial', 'industrial'] as const;
   const spare = (zone: Zone) =>
     state.lots.filter((lot) => lot.zone === zone && lot.status === 'empty').length;
@@ -63,12 +63,49 @@ const openBlock = (state: CityState, block: Block, wanted: Zone): readonly Comma
   ];
 };
 
+/** Population needed for the first of each service, and for each one after that. */
+const SERVICE_NEEDS: readonly (readonly [Service, number, number])[] = [
+  ['fire', 180, 4000],
+  ['police', 600, 9000],
+  ['hospital', 900, 9000],
+  ['army', 2500, 30000],
+  ['airbase', 4000, 40000],
+];
+
+/** Stations take over a vacant or small plot. Emergency services spread out; the military stays at the edge. */
+const stationSite = (state: CityState, service: Service): Lot | undefined => {
+  const taken = state.lots.filter((lot) => lot.service === service);
+  const free = state.lots.filter(
+    (lot) =>
+      lot.zone !== 'park' &&
+      lot.zone !== 'service' &&
+      (lot.status === 'empty' || (lot.status === 'active' && lot.level === 1)),
+  );
+  const fromCentre = (lot: Lot) => Math.hypot(lot.x - GRID / 2, lot.z - GRID / 2);
+  const cover = (lot: Lot) =>
+    Math.min(40, ...taken.map((other) => Math.hypot(other.x - lot.x, other.z - lot.z)));
+  return service === 'army' || service === 'airbase'
+    ? cheapest(free, (lot) => -fromCentre(lot))
+    : cheapest(free, (lot) => fromCentre(lot) - cover(lot) * 1.5);
+};
+
+const serviceCommand = (state: CityState): readonly Command[] => {
+  const missing = SERVICE_NEEDS.find(([service, first, more]) => {
+    const wanted = state.population < first ? 0 : 1 + Math.floor((state.population - first) / more);
+    return state.lots.filter((lot) => lot.service === service).length < wanted;
+  });
+  const site = missing && state.funds > COST.service * 1.5 ? stationSite(state, missing[0]) : undefined;
+  return missing && site ? [{ type: 'buildService', lot: site.id, service: missing[0] }] : [];
+};
+
 /**
  * The automatic mayor. It only looks at the city and returns commands, exactly
  * as a player's tools would, so the two can be swapped or used together.
  */
 export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): readonly Command[] => {
   if (!state.autoMayor || state.day % MEETING_EVERY !== 0) return [];
+  const service = serviceCommand(state);
+  if (service.length > 0) return service;
   const wanted = pressing(state);
   if (!wanted) return [];
 

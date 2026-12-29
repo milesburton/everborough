@@ -4,7 +4,7 @@ import { fractal, hash, pick } from '../sim/random.ts';
 import { cellIndex, heightAt, inGrid, riverDistance, type Terrain } from '../sim/terrain.ts';
 import type { CityState, Lot } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
-import { partsFor } from './catalog.ts';
+import { type Part, partsFor } from './catalog.ts';
 import type { createGround } from './ground.ts';
 import { createInstances, type Placement } from './instances.ts';
 import { EAST, openings, tileFor, WEST } from './roads.ts';
@@ -15,6 +15,18 @@ const TINTS = [0xffffff, 0xfff6ea, 0xf0f5ff, 0xfff0ea] as const;
 /** The art pack's trees are turquoise. These tints bring them to natural greens. */
 const LEAVES = [0xc4ae78, 0xd0b482, 0xb09e70, 0xc8a870] as const;
 const isPlant = (model: ModelId): boolean => /^nature\/(tree|plant)/.test(model);
+
+/** Burning buildings blacken as the damage grows. */
+const charred = (damage: number): number => {
+  const shade = Math.round(255 - Math.min(1, damage) * 165);
+  return (shade << 16) | (shade << 8) | shade;
+};
+
+const buildingTint = (lot: Lot, part: Part, paint: number): number => {
+  if (lot.status === 'ruined') return 0x6b625a;
+  if (lot.status === 'burning') return charred(lot.damage ?? 0);
+  return part.structure ? paint : 0xffffff;
+};
 
 const lotPlacements = (models: Models, lot: Lot): readonly Placement[] => {
   const facing = lot.facing === 'south' ? 0 : Math.PI;
@@ -31,11 +43,7 @@ const lotPlacements = (models: Models, lot: Lot): readonly Placement[] => {
     skin: hash(lot.id, Math.floor(lot.variant * 1e5), 707),
     tint: isPlant(p.model)
       ? pick(LEAVES, hash(lot.id, Math.round(p.x * 100), 708))
-      : lot.status === 'ruined'
-        ? 0x6b625a
-        : p.structure
-          ? tint
-          : 0xffffff,
+      : buildingTint(lot, p, tint),
   }));
 };
 

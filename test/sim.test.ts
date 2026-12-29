@@ -174,9 +174,16 @@ describe('weather', () => {
     expect(during('snow', 35).city.weather.snow).toBeGreaterThan(0.9);
   });
 
-  it('lightning burns buildings during a storm', () => {
-    const storms = [0, 60, 120, 180].map((skip) => during('storm', 40, advance(town, world, skip)).city);
-    expect(storms.some((city) => city.lots.some((lot) => lot.cause === 'fire'))).toBe(true);
+  it('lightning sets buildings on fire during a storm', () => {
+    const storms = Array.from({ length: 80 }).reduce<readonly CityState[]>(
+      (days) => [...days, tick(days.at(-1) as CityState, world)],
+      [applyCommand(town, world.terrain, { type: 'setWeather', kind: 'storm' })],
+    );
+    expect(
+      storms.some(
+        (city) => city.weather.strike !== undefined && city.lots.some((lot) => lot.status === 'burning'),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -187,7 +194,7 @@ describe('saves', () => {
     expect(serialise(advance(loaded as CityState, world, 50))).toBe(serialise(advance(town, world, 50)));
   });
 
-  it.each([null, '', 'nonsense', '{}', 'null', '{"version":2}'])('ignores a bad save: %s', (text) => {
+  it.each([null, '', 'nonsense', '{}', 'null', '{"version":9}'])('ignores a bad save: %s', (text) => {
     expect(deserialise(text)).toBeUndefined();
   });
 });

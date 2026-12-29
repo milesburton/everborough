@@ -73,7 +73,9 @@ export const stepWeather = (state: CityState): Weather => {
   const { seed, day, weather } = state;
   const current =
     day >= weather.until ? beginWeather(state, choose(monthOf(day), hash(seed, day, 305))) : weather;
-  const standing = state.lots.filter((lot) => lot.status === 'active' && lot.zone !== 'park');
+  const standing = state.lots.filter(
+    (lot) => lot.status === 'active' && lot.zone !== 'park' && lot.zone !== 'service',
+  );
   const strikes = current.kind === 'storm' && standing.length > 0 && hash(seed, day, 306) < 0.07;
   const { strike: _, funnel, ...rest } = current;
   return {
@@ -91,7 +93,7 @@ export const stepWeather = (state: CityState): Weather => {
 
 /** Why a lot is wrecked today, if it is. */
 export const damageTo = (state: CityState, lot: Lot): Cause | undefined => {
-  if (lot.zone === 'park' || (lot.status !== 'active' && lot.status !== 'building')) return undefined;
+  if (lot.zone === 'park' || lot.status === 'empty' || lot.status === 'ruined') return undefined;
   const { seed, day, weather } = state;
   if (weather.strike === lot.id) return 'fire';
   const { funnel } = weather;

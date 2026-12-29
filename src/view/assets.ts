@@ -12,7 +12,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { dequantise } from './geometry.ts';
 import { type Atmosphere, weathered } from './materials.ts';
 
-export type PackId = 'suburban' | 'commercial' | 'industrial' | 'roads' | 'cars' | 'nature';
+export type PackId = 'suburban' | 'commercial' | 'industrial' | 'roads' | 'cars' | 'nature' | 'response';
 export type ModelId = `${PackId}/${string}`;
 
 export interface Model {
@@ -26,7 +26,15 @@ export interface Model {
 
 export type Models = ReadonlyMap<ModelId, Model>;
 
-const PACK_IDS: readonly PackId[] = ['suburban', 'commercial', 'industrial', 'roads', 'cars', 'nature'];
+const PACK_IDS: readonly PackId[] = [
+  'suburban',
+  'commercial',
+  'industrial',
+  'roads',
+  'cars',
+  'nature',
+  'response',
+];
 const LIT_WINDOWS: ReadonlySet<PackId> = new Set(['suburban', 'commercial', 'industrial']);
 
 /** Extra colour schemes per pack. */

@@ -42,6 +42,11 @@ demand and its land value is high enough.
 Land value rises near the centre, the river and parks, and as the city grows. Nearby industry lowers it.
 After 900 days a building may be replaced by another of the same size, so an old city keeps changing.
 
+## Services
+
+The mayor builds a fire station, police station, hospital, army base and air base as the population grows: see
+[Disasters and emergency services](/reference/disasters/).
+
 ## Money
 
 Residents and jobs bring in tax, and roads cost upkeep. Money limits how fast a young town spreads. It hardly

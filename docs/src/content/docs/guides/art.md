@@ -5,7 +5,8 @@ description: How models get from the art packs into the app.
 
 The original packs hold hundreds of models. `tools/pack-assets.ts` takes the ones listed in
 `tools/packs.ts`, bakes in their transforms, centres them and writes one compressed file per pack to
-`public/models/`. All 98 models come to about 1.6 MB.
+`public/models/`. The 100 Kenney
+models in those files, with the seven below, come to about 1.9 MB.
 
 ## Add a model
 
@@ -16,6 +17,15 @@ The original packs hold hundreds of models. `tools/pack-assets.ts` takes the one
 5. Use it in `src/view/catalog.ts`, which decides what stands on each kind of plot.
 
 A test fails if the catalogue uses a model that is not shipped, so nothing can appear as a placeholder.
+
+## Vehicles from other artists
+
+`tools/pack-response.ts` builds `response.glb`: the saucer, helicopter, jet and army vehicles. Their textures are baked
+into vertex colours, so they share one material. It also repaints the army vehicles olive, and removes the red cross
+markings from the jet because that emblem is protected by law.
+
+The helicopter and jet were converted to GLB with Blender 5.3.1 and are kept in `tools/source/`. To rebuild the pack, run
+`npm run assets:response -- <folder holding the extracted Kenney packs>`.
 
 ## Rules
 

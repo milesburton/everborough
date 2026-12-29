@@ -22,12 +22,17 @@ bar means there is too much already.
 
 - **Speed:** pause, normal, fast and very fast. At normal speed a month takes 15 seconds.
 - **Weather:** start any kind of weather now. The seasons take over again when it ends.
+- **Disaster:** start one now. **Random disasters** controls whether they happen by themselves.
 - **Always day:** stops night from falling. The calendar still moves on.
-- **New city:** replaces the current city with a new one. Click twice to confirm.
+- **City menu:** switch between your saved cities.
+- **New city:** starts another one. Your other cities are kept, up to five.
+
+## Emergencies
+
+A red bar appears when something is burning, wrecked or under attack. **Show me** takes you there.
 
 ## Seeds and saves
 
-The city is saved in your browser every 15 seconds and when you leave. Clearing site data deletes it.
+Cities are saved in your browser as you go: see [Saves](/reference/saves/).
 
-To visit a particular city, add its seed to the address, for example `?seed=42`. If that differs from your
-saved city, the new one replaces your save.
+To visit a particular city, add its seed to the address, for example `?seed=42`. It is added to your saved cities.

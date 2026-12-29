@@ -5,9 +5,9 @@ description: Where the art and libraries come from.
 
 ## Art
 
-All models and textures are by [Kenney](https://kenney.nl) and released under
+Almost all models and textures are by [Kenney](https://kenney.nl). Everything is released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Credit is not required, but it is deserved. The
-licence file in each download was checked on 29 December 2026.
+licence file in each Kenney download was checked on 29 December 2026.
 
 | Pack | Version | Used for |
 | --- | --- | --- |
@@ -17,6 +17,15 @@ licence file in each download was checked on 29 December 2026.
 | [City Kit (Roads)](https://opengameart.org/content/city-kit-roads) | 2.2 | Roads, bridges, lamps and building sites |
 | [Car Kit](https://opengameart.org/content/car-kit) | 3.1 | Traffic |
 | [Nature Kit](https://opengameart.org/content/nature-kit) | 2.1 | Trees and rocks |
+| [Tower Defense Kit](https://opengameart.org/content/tower-defense-kit) | 2.1 | Alien saucer and beam |
+
+Two aircraft come from other artists. Their downloads have no licence file, so this relies on the CC0 mark on each page,
+seen on 29 December 2026.
+
+| Model | Source |
+| --- | --- |
+| Helicopter | [Simple helicopter](https://opengameart.org/content/simple-helicopter) on OpenGameArt |
+| Jet | [Medical Jet](https://opengameart.org/content/medical-jet) by rubengc, repainted without its medical markings |
 
 The models were repacked and compressed, and the trees are tinted from turquoise to green. Terrain, water, sky
 and weather are generated in code.

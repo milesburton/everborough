@@ -22,8 +22,10 @@ commands ──> tick(state, world, commands) ──> next state
 
 ## State
 
-`CityState` is plain JSON: the seed, day, funds, roads, lots, weather and recent news. The terrain and street
-plan are worked out from the seed, so they are not saved. A save is just the state as text.
+`CityState` is plain JSON: the seed, day, funds, roads, lots, weather, disaster,
+emergency vehicles and recent news. The terrain and street
+plan are worked out from the seed, so they are not saved. A save is the state as text, plus
+what you were looking at: see [Saves](/reference/saves/).
 
 ## Randomness
 

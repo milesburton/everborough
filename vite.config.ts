@@ -21,7 +21,7 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     coverage: {
-      include: ['src/sim/**', 'src/view/roads.ts', 'src/view/catalog.ts'],
+      include: ['src/sim/**', 'src/storage.ts', 'src/view/roads.ts', 'src/view/catalog.ts'],
       thresholds: { lines: 85, functions: 85 },
     },
   },

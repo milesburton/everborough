@@ -1,0 +1,240 @@
+import { GRID } from '../config.ts';
+import type { CityState, Lot, Service, Unit, UnitKind } from './types.ts';
+
+/** How many of each vehicle a station keeps. */
+export const FLEETS: Readonly<Record<Service, Readonly<Partial<Record<UnitKind, number>>>>> = {
+  fire: { engine: 3 },
+  hospital: { ambulance: 2 },
+  police: { police: 2 },
+  army: { truck: 2, digger: 4 },
+  airbase: { helicopter: 2, jet: 2 },
+};
+
+export const SERVICE_NAMES: Readonly<Record<Service, string>> = {
+  fire: 'Fire station',
+  hospital: 'Hospital',
+  police: 'Police station',
+  army: 'Army base',
+  airbase: 'Air base',
+};
+
+/** Tiles covered in a day. */
+export const SPEED: Readonly<Record<UnitKind, number>> = {
+  engine: 3,
+  ambulance: 3,
+  police: 3.4,
+  truck: 2.2,
+  digger: 2.4,
+  helicopter: 3.2,
+  jet: 7,
+};
+
+export const OUTSIDE = 0;
+export const SAUCER = 0;
+const FLIES: ReadonlySet<UnitKind> = new Set(['helicopter', 'jet']);
+export const flies = (kind: UnitKind): boolean => FLIES.has(kind);
+
+const centreOf = (lot: Lot) => ({ x: lot.x + 1, z: lot.z + 1 });
+/** The road cell a vehicle is on. */
+const under = (unit: Unit): number => Math.floor(unit.z) * GRID + Math.floor(unit.x);
+const cellAt = (x: number, z: number): number => z * GRID + x;
+export const cellCentre = (cell: number) => ({ x: (cell % GRID) + 0.5, z: Math.floor(cell / GRID) + 0.5 });
+/** The road cells a lot opens onto. */
+const frontage = (lot: Lot): readonly number[] => {
+  const z = lot.facing === 'north' ? lot.z - 1 : lot.z + 2;
+  return [cellAt(lot.x, z), cellAt(lot.x + 1, z)];
+};
+
+/** The shortest drive from the first usable starting cell to a lot, as a list of road cells. */
+export const findRoute = (
+  roads: ReadonlySet<number>,
+  from: readonly number[],
+  to: Lot,
+): readonly number[] | undefined => {
+  const goals = new Set(frontage(to));
+  const start = from.find((cell) => roads.has(cell));
+  if (start === undefined) return undefined;
+  const cameFrom = new Map<number, number>([[start, -1]]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head += 1) {
+    const cell = queue[head] as number;
+    if (goals.has(cell)) {
+      const path: number[] = [];
+      for (let at = cell; at !== -1; at = cameFrom.get(at) as number) path.push(at);
+      return path.reverse();
+    }
+    for (const step of [1, -1, GRID, -GRID]) {
+      const next = cell + step;
+      const wraps = Math.abs((next % GRID) - (cell % GRID)) > 1;
+      if (!wraps && roads.has(next) && !cameFrom.has(next)) {
+        cameFrom.set(next, cell);
+        queue.push(next);
+      }
+    }
+  }
+  return undefined;
+};
+
+interface Call {
+  readonly lot?: Lot;
+  readonly kind: UnitKind;
+  readonly count: number;
+}
+
+/** The jets are scrambled once the saucer is over the borough. */
+const saucerNear = ({ disaster }: CityState): boolean =>
+  disaster?.kind === 'saucer' && Math.hypot(disaster.x - GRID / 2, disaster.z - GRID / 2) < 24;
+
+/** Everything that needs help today, most urgent first. */
+export const callsFor = (state: CityState): readonly Call[] => {
+  const fires = state.lots.filter((lot) => lot.status === 'burning');
+  const ruins = state.lots.filter((lot) => lot.status === 'ruined');
+  return [
+    ...(saucerNear(state) ? [{ kind: 'jet', count: 2 } as const] : []),
+    ...fires.map((lot): Call => ({ lot, kind: 'engine', count: (lot.heat ?? 0) > 0.5 ? 2 : 1 })),
+    ...fires
+      .filter((lot) => (lot.heat ?? 0) > 0.6)
+      .map((lot): Call => ({ lot, kind: 'helicopter', count: 1 })),
+    ...ruins
+      .filter((lot) => (lot.trapped ?? 0) > 0)
+      .map((lot): Call => ({ lot, kind: 'ambulance', count: 1 })),
+    ...ruins.map((lot): Call => ({ lot, kind: 'digger', count: 1 })),
+    ...ruins.filter((lot) => (lot.trapped ?? 0) > 0).map((lot): Call => ({ lot, kind: 'truck', count: 1 })),
+    ...[...fires, ...ruins].map((lot): Call => ({ lot, kind: 'police', count: 1 })),
+  ];
+};
+
+/** Aircraft come from elsewhere until the borough has its own air base. */
+const outsideHelp = (state: CityState, kind: UnitKind): number =>
+  state.lots.some((lot) => lot.service === 'airbase' && lot.status === 'active') ? 0 : kind === 'jet' ? 2 : 1;
+
+const MAX_ORDERS = 6;
+
+/** Sends free vehicles from the nearest stations to whatever still needs them. */
+const dispatch = (state: CityState): readonly Unit[] => {
+  const calls = callsFor(state);
+  if (calls.length === 0) return state.units;
+  const roads = new Set(state.roads);
+  const stations = state.lots.filter((lot) => lot.service && lot.status === 'active');
+  const send = (units: readonly Unit[], { lot, kind, count }: Call): readonly Unit[] => {
+    const target = lot?.id ?? SAUCER;
+    const sent = units.filter((u) => u.kind === kind && u.target === target && u.mode !== 'back').length;
+    const orders = units.length - state.units.length;
+    if (sent >= count || orders >= MAX_ORDERS) return units;
+    const goal = lot ? centreOf(lot) : { x: state.disaster?.x ?? 0, z: state.disaster?.z ?? 0 };
+    const out = (home: number) => units.filter((u) => u.home === home && u.kind === kind).length;
+    const ready = stations
+      .filter((s) => out(s.id) < (FLEETS[s.service as Service][kind] ?? 0))
+      .map((s) => ({ station: s, gap: Math.hypot(s.x - goal.x, s.z - goal.z) }))
+      .reduce<{ station: Lot; gap: number } | undefined>((a, b) => (a && a.gap <= b.gap ? a : b), undefined);
+    // A crew on its way back takes the call if it is closer than any station.
+    const passing = units
+      .filter((u) => u.mode === 'back' && u.kind === kind)
+      .map((unit) => ({ unit, gap: Math.hypot(unit.x - goal.x, unit.z - goal.z) }))
+      .reduce<{ unit: Unit; gap: number } | undefined>((a, b) => (a && a.gap <= b.gap ? a : b), undefined);
+    if (passing && passing.gap <= (ready?.gap ?? Number.POSITIVE_INFINITY)) {
+      const route = flies(kind) || !lot ? [] : findRoute(roads, [under(passing.unit)], lot);
+      if (route) return units.map((u) => (u === passing.unit ? { ...u, target, mode: 'out', route } : u));
+    }
+    const id = units.reduce((max, u) => Math.max(max, u.id), state.day * 100) + 1;
+    if (flies(kind)) {
+      if (!ready && out(OUTSIDE) >= outsideHelp(state, kind)) return units;
+      const start = ready
+        ? centreOf(ready.station)
+        : { x: goal.x < GRID / 2 ? -20 : GRID + 20, z: goal.z - 15 };
+      return [
+        ...units,
+        { id, kind, home: ready?.station.id ?? OUTSIDE, target, mode: 'out', route: [], ...start },
+      ];
+    }
+    const route = ready && lot ? findRoute(roads, frontage(ready.station), lot) : undefined;
+    if (!ready || !route) return units;
+    const start = cellCentre(route[0] as number);
+    return [...units, { id, kind, home: ready.station.id, target, mode: 'out', route, ...start }];
+  };
+  return calls.reduce(send, state.units);
+};
+
+/** Drives along a route for a number of tiles. */
+export const drive = (unit: Unit, tiles: number): Unit => {
+  const [next, ...rest] = unit.route;
+  if (next === undefined || tiles <= 0) return unit;
+  const goal = cellCentre(next);
+  const gap = Math.hypot(goal.x - unit.x, goal.z - unit.z);
+  if (gap > tiles)
+    return {
+      ...unit,
+      x: unit.x + ((goal.x - unit.x) / gap) * tiles,
+      z: unit.z + ((goal.z - unit.z) / gap) * tiles,
+    };
+  return drive({ ...unit, ...goal, route: rest }, tiles - gap);
+};
+
+const fly = (unit: Unit, goal: { readonly x: number; readonly z: number }, tiles: number): Unit => {
+  const gap = Math.hypot(goal.x - unit.x, goal.z - unit.z);
+  const share = gap <= tiles ? 1 : tiles / gap;
+  return { ...unit, x: unit.x + (goal.x - unit.x) * share, z: unit.z + (goal.z - unit.z) * share };
+};
+
+const stillNeeded = (state: CityState, unit: Unit, lot: Lot | undefined): boolean => {
+  switch (unit.kind) {
+    case 'jet':
+      return state.disaster?.kind === 'saucer';
+    case 'engine':
+    case 'helicopter':
+      return lot?.status === 'burning';
+    case 'ambulance':
+    case 'truck':
+      return lot?.status === 'ruined' && (lot.trapped ?? 0) > 0;
+    case 'digger':
+      return lot?.status === 'ruined';
+    case 'police':
+      return lot?.status === 'burning' || lot?.status === 'ruined';
+  }
+};
+
+const moveUnit = (
+  state: CityState,
+  lots: ReadonlyMap<number, Lot>,
+  roads: () => ReadonlySet<number>,
+  unit: Unit,
+): Unit | undefined => {
+  const speed = SPEED[unit.kind];
+  const home = lots.get(unit.home);
+  const target = lots.get(unit.target);
+  if (unit.mode === 'back') {
+    if (flies(unit.kind)) {
+      const goal = home ? centreOf(home) : { x: -30, z: unit.z };
+      const moved = fly(unit, goal, speed);
+      return moved.x === goal.x && moved.z === goal.z ? undefined : moved;
+    }
+    const moved = drive(unit, speed);
+    return moved.route.length === 0 ? undefined : moved;
+  }
+  if (!stillNeeded(state, unit, target)) {
+    const route = !flies(unit.kind) && home ? findRoute(roads(), [under(unit)], home) : [];
+    return flies(unit.kind) || route?.length ? { ...unit, mode: 'back', route: route ?? [] } : undefined;
+  }
+  if (flies(unit.kind)) {
+    const goal = target ? centreOf(target) : { x: state.disaster?.x ?? 0, z: state.disaster?.z ?? 0 };
+    const moved = fly(unit, goal, speed);
+    return { ...moved, mode: Math.hypot(goal.x - moved.x, goal.z - moved.z) < 3 ? 'working' : 'out' };
+  }
+  const moved = drive(unit, speed);
+  return moved.route.length === 0 ? { ...moved, mode: 'working' } : moved;
+};
+
+/** Moves every vehicle by a day and answers new calls. */
+export const stepUnits = (state: CityState): readonly Unit[] => {
+  if (state.units.length === 0 && callsFor(state).length === 0) return state.units;
+  const lots = new Map(state.lots.map((lot) => [lot.id, lot]));
+  const roads = () => new Set(state.roads);
+  const moved = state.units
+    .map((unit) => moveUnit(state, lots, roads, unit))
+    .filter((unit) => unit !== undefined);
+  return dispatch({ ...state, units: moved });
+};
+
+/** How many of each vehicle are at work on a lot. */
+export const crewsAt = (units: readonly Unit[], lot: Lot, kind: UnitKind): number =>
+  units.filter((unit) => unit.mode === 'working' && unit.target === lot.id && unit.kind === kind).length;

@@ -117,7 +117,7 @@ const createFunnel = (atmosphere: Atmosphere, map: Texture) => {
   return { mesh, uniforms };
 };
 
-const PUFFS = 14;
+const PUFFS = 30;
 
 const createSmoke = (atmosphere: Atmosphere, map: Texture) => {
   const uniforms = { ...atmosphere, uPixels: { value: 600 }, map: { value: map } };
@@ -127,11 +127,16 @@ const createSmoke = (atmosphere: Atmosphere, map: Texture) => {
     depthWrite: false,
     blending: NormalBlending,
     vertexShader: `attribute vec2 puff; uniform float uTime, uPixels; varying vec4 tone;
-      void main(){ float life = fract(puff.x + uTime * .22); float fire = puff.y;
-      vec3 p = position + vec3(sin(puff.x * 40. + uTime) * .25 + life * .9, life * (fire > .5 ? 3.4 : 2.2), cos(puff.x * 31.) * .3);
-      vec4 view = viewMatrix * vec4(p, 1.); float hot = fire * (1. - smoothstep(.0, .3, life));
-      tone = vec4(mix(vec3(.2), vec3(1., .5, .12), hot), (1. - life) * (.3 + hot * .5));
-      gl_PointSize = uPixels * (.3 + life * .8) / -view.z; gl_Position = projectionMatrix * view; }`,
+      void main(){ float fire = puff.y; bool flame = fire > .5 && fract(puff.x * 15.) < .6;
+      float life = fract(puff.x + uTime * (flame ? .9 : .2));
+      vec3 p = position + (flame
+        ? vec3(sin(puff.x * 40. + uTime * 5.) * .12, life * 1.1, cos(puff.x * 31. + uTime * 4.) * .12)
+        : vec3(sin(puff.x * 40. + uTime) * .3 + life * 1.4, .4 + life * (fire > .5 ? 5.5 : 2.4), cos(puff.x * 31.) * .4));
+      vec4 view = viewMatrix * vec4(p, 1.);
+      tone = flame ? vec4(mix(vec3(1., .82, .25), vec3(.95, .25, .05), life), 1. - life * .8)
+        : vec4(vec3(.16), (1. - life) * .42);
+      gl_PointSize = uPixels * (flame ? .62 * (1. - life * .6) : .45 + life * 1.3) / -view.z;
+      gl_Position = projectionMatrix * view; }`,
     fragmentShader: DOT,
   });
   const mesh = new Points(
@@ -227,8 +232,10 @@ export const createEffects = (atmosphere: Atmosphere) => {
       const spots = lampPositions(roads).flatMap(([x, z]) => [x, 0.56, z]);
       lamps.mesh.geometry.setAttribute('position', new BufferAttribute(new Float32Array(spots), 3));
     }
-    const burning = state.lots.filter((lot) => lot.status === 'ruined' && state.day - lot.since < 30);
-    const key = burning.map((lot) => lot.id).join();
+    const burning = state.lots.filter(
+      (lot) => lot.status === 'burning' || (lot.status === 'ruined' && state.day - lot.since < 30),
+    );
+    const key = burning.map((lot) => `${lot.id}${lot.status}`).join();
     if (key !== ruins) {
       ruins = key;
       smoke.mesh.visible = burning.length > 0;
@@ -237,12 +244,21 @@ export const createEffects = (atmosphere: Atmosphere) => {
       );
       smoke.mesh.geometry.setAttribute(
         'position',
-        new BufferAttribute(new Float32Array(puffs.flatMap(({ lot }) => [lot.x + 1, 0.2, lot.z + 1])), 3),
+        new BufferAttribute(
+          new Float32Array(
+            puffs.flatMap(({ lot }, i) => [
+              lot.x + 1 + (hash(lot.id, i, 5) - 0.5) * 1.2,
+              lot.status === 'burning' ? 0.5 + hash(lot.id, i, 6) * 0.8 : 0.2,
+              lot.z + 1 + (hash(lot.id, i, 7) - 0.5) * 1.2,
+            ]),
+          ),
+          3,
+        ),
       );
       smoke.mesh.geometry.setAttribute(
         'puff',
         new BufferAttribute(
-          new Float32Array(puffs.flatMap(({ lot, phase }) => [phase, lot.cause === 'fire' ? 1 : 0])),
+          new Float32Array(puffs.flatMap(({ lot, phase }) => [phase, lot.status === 'burning' ? 1 : 0])),
           2,
         ),
       );
@@ -252,5 +268,5 @@ export const createEffects = (atmosphere: Atmosphere) => {
     bolt.visible = flash > 0.35;
     return flash;
   };
-  return { group, update };
+  return { group, update, dot };
 };

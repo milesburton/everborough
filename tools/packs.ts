@@ -98,6 +98,8 @@ export const PACKS: readonly Pack[] = [
       'hatchback-sports',
       'police',
       'garbage-truck',
+      'firetruck',
+      'ambulance',
     ],
   },
   {

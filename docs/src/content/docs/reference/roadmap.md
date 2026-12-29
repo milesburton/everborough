@@ -8,6 +8,7 @@ description: What is done and what could come next.
 1. Generated map, growing city, real models, camera, docs
 2. Upgrades, traffic, day and night, speed controls
 3. Weather, with damage and rebuilding
+4. Disasters, emergency services, and several saved cities
 
 ## Next: player tools
 
@@ -20,8 +21,8 @@ The commands exist and are tested. What is missing is the interface:
 ## Later
 
 - Money that matters: taxes, services and loans
-- Power, water, fire and police cover
-- Buildings that catch fire from their neighbours
+- Power and water
+- A real job for the police, such as closing roads
 - Curved roads and more varied street plans
 - Sound
 - Simpler models for distant buildings, for phones

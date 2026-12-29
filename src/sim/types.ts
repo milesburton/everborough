@@ -1,8 +1,9 @@
-export type Zone = 'residential' | 'commercial' | 'industrial' | 'park';
-export type LotStatus = 'empty' | 'building' | 'active' | 'ruined';
+export type Zone = 'residential' | 'commercial' | 'industrial' | 'park' | 'service';
+export type Service = 'fire' | 'hospital' | 'police' | 'army' | 'airbase';
+export type LotStatus = 'empty' | 'building' | 'active' | 'burning' | 'ruined';
 /** Which side of the lot meets the road. */
 export type Facing = 'north' | 'south';
-export type Cause = 'fire' | 'tornado' | 'flood';
+export type Cause = 'fire' | 'tornado' | 'flood' | 'earthquake' | 'meteor' | 'saucer';
 
 export interface LotSite {
   /** The top-left cell. Every lot is two by two tiles. */
@@ -19,10 +20,58 @@ export interface Lot extends LotSite {
   /** Chooses which model is shown, so it changes when the lot is rebuilt. */
   readonly variant: number;
   readonly status: LotStatus;
+  /** How far building, or clearing rubble, has got. */
   readonly progress: number;
   /** The day the current status began. */
   readonly since: number;
   readonly cause?: Cause;
+  /** What a service lot provides. */
+  readonly service?: Service;
+  /** How fierce a fire is, 0 to 1. */
+  readonly heat?: number;
+  /** How badly a burning building is damaged, 0 to 1. */
+  readonly damage?: number;
+  /** People waiting to be rescued from the rubble. */
+  readonly trapped?: number;
+}
+
+export type UnitKind = 'engine' | 'ambulance' | 'police' | 'truck' | 'digger' | 'helicopter' | 'jet';
+
+/** A vehicle on a call. Vehicles waiting at their station are not listed. */
+export interface Unit {
+  readonly id: number;
+  readonly kind: UnitKind;
+  /** The station's lot, or 0 for help from outside the borough. */
+  readonly home: number;
+  /** The lot it was sent to, or 0 for the saucer. */
+  readonly target: number;
+  readonly mode: 'out' | 'working' | 'back';
+  /** Road cells still to drive, nearest first. Empty for aircraft. */
+  readonly route: readonly number[];
+  readonly x: number;
+  readonly z: number;
+}
+
+export type DisasterKind = 'fire' | 'earthquake' | 'meteor' | 'saucer';
+
+export interface Disaster {
+  readonly kind: DisasterKind;
+  readonly since: number;
+  readonly until: number;
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+  /** Only the saucer has this. It leaves at 0. */
+  readonly health: number;
+  /** The lot under the saucer's beam today. */
+  readonly beam?: number;
+}
+
+export interface Tally {
+  readonly rescued: number;
+  readonly saved: number;
+  readonly lost: number;
+  readonly rebuilt: number;
 }
 
 export type WeatherKind = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm' | 'snow' | 'tornado' | 'flood';
@@ -58,7 +107,7 @@ export interface NewsItem {
 }
 
 export interface CityState {
-  readonly version: 1;
+  readonly version: 2;
   readonly seed: number;
   readonly day: number;
   readonly funds: number;
@@ -69,6 +118,11 @@ export interface CityState {
   readonly jobs: { readonly commercial: number; readonly industrial: number };
   readonly demand: Demand;
   readonly weather: Weather;
+  readonly disaster?: Disaster;
+  /** Whether disasters strike by themselves. */
+  readonly disasters: boolean;
+  readonly units: readonly Unit[];
+  readonly tally: Tally;
   readonly news: readonly NewsItem[];
 }
 
@@ -78,4 +132,7 @@ export type Command =
   | { readonly type: 'zone'; readonly sites: readonly LotSite[]; readonly zone: Zone }
   | { readonly type: 'bulldoze'; readonly lot: number }
   | { readonly type: 'setAutoMayor'; readonly enabled: boolean }
-  | { readonly type: 'setWeather'; readonly kind: WeatherKind };
+  | { readonly type: 'setWeather'; readonly kind: WeatherKind }
+  | { readonly type: 'buildService'; readonly lot: number; readonly service: Service }
+  | { readonly type: 'startDisaster'; readonly kind: DisasterKind }
+  | { readonly type: 'setDisasters'; readonly enabled: boolean };

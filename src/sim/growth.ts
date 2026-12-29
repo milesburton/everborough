@@ -1,15 +1,18 @@
-import { landValue, MAX_LEVEL, valueNeeded } from './economy.ts';
-import { hash } from './random.ts';
-import type { CityState, Lot } from './types.ts';
+import { catchesFire, dampness, harmTo, ignite } from './disasters.ts';
+import { CAPACITY, landValue, MAX_LEVEL, valueNeeded } from './economy.ts';
+import { clamp, hash } from './random.ts';
+import { crewsAt } from './response.ts';
+import type { Cause, CityState, Lot } from './types.ts';
 import { damageTo } from './weather.ts';
 
-const CLEARING_DAYS = 45;
 const SETTLED_DAYS = 120;
 /** After this long a building may be replaced by a newer one of the same size. */
 const DATED_DAYS = 900;
+/** Rubble is cleared by hand this slowly when no diggers come. */
+const CLEARING_DAYS = 160;
 
 const startBuilding = (lot: Lot, level: number, state: CityState): Lot => {
-  const { cause: _, ...rest } = lot;
+  const { cause: _, heat: __, damage: ___, trapped: ____, ...rest } = lot;
   return {
     ...rest,
     level,
@@ -20,19 +23,50 @@ const startBuilding = (lot: Lot, level: number, state: CityState): Lot => {
   };
 };
 
-const wantedBy = (state: CityState, lot: Lot): number => (lot.zone === 'park' ? 1 : state.demand[lot.zone]);
+const wreck = (state: CityState, lot: Lot, cause: Cause): Lot => {
+  const { heat: _, damage: __, ...rest } = lot;
+  const people = lot.status === 'building' ? 0 : (CAPACITY[lot.zone][lot.level] ?? 0);
+  const trapped = Math.ceil(people * (0.02 + hash(state.seed, state.day, lot.id, 403) * 0.06));
+  return { ...rest, status: 'ruined', progress: 0, since: state.day, cause, trapped };
+};
 
-/** Moves one lot on by a day: clearing, building, upgrading or being wrecked. */
-export const growLot = (state: CityState, lot: Lot): Lot => {
-  const cause = damageTo(state, lot);
-  if (cause) return { ...lot, status: 'ruined', progress: 0, since: state.day, cause };
+const wantedBy = (state: CityState, lot: Lot): number =>
+  lot.zone === 'park' || lot.zone === 'service' ? 1 : state.demand[lot.zone];
+
+const burn = (state: CityState, lot: Lot): Lot => {
+  const water = crewsAt(state.units, lot, 'engine') * 0.15 + crewsAt(state.units, lot, 'helicopter') * 0.2;
+  const heat = clamp((lot.heat ?? 0) + 0.045 * dampness(state) - 0.02 * (1 - dampness(state)) - water, 0, 1);
+  const damage = (lot.damage ?? 0) + heat * 0.032;
+  if (damage >= 1) return wreck(state, lot, lot.cause ?? 'fire');
+  if (heat > 0) return { ...lot, heat, damage };
+  const { heat: _, damage: __, cause: ___, ...rest } = lot;
+  return { ...rest, status: 'active', since: state.day };
+};
+
+const clear = (state: CityState, lot: Lot): Lot => {
+  const rescuers = crewsAt(state.units, lot, 'ambulance') + crewsAt(state.units, lot, 'truck');
+  const trapped = Math.max(0, (lot.trapped ?? 0) - Math.ceil(rescuers * (1 + (lot.trapped ?? 0) * 0.12)));
+  const diggers = crewsAt(state.units, lot, 'digger');
+  const progress = lot.progress + 1 / CLEARING_DAYS + (trapped === 0 ? diggers * 0.13 : 0);
+  return progress >= 1 ? startBuilding(lot, Math.max(1, lot.level), state) : { ...lot, trapped, progress };
+};
+
+/** Moves one lot on by a day: building, upgrading, burning, being wrecked or being cleared. */
+export const growLot = (state: CityState, lot: Lot, burning: readonly Lot[]): Lot => {
+  const weather = damageTo(state, lot);
+  if (weather && weather !== 'fire') return wreck(state, lot, weather);
+  const harm = harmTo(state, lot);
+  if (harm?.wrecked) return wreck(state, lot, harm.cause);
+  if (harm) return ignite(state, lot, harm.cause, 0.55);
+  if (weather === 'fire' && lot.status === 'active') return ignite(state, lot, 'fire', 0.4);
+  if (catchesFire(state, lot, burning)) return ignite(state, lot, 'fire');
 
   const roll = hash(state.seed, state.day, lot.id, 402);
   switch (lot.status) {
+    case 'burning':
+      return burn(state, lot);
     case 'ruined':
-      return state.day - lot.since < CLEARING_DAYS
-        ? lot
-        : { ...lot, status: 'empty', level: 0, since: state.day };
+      return clear(state, lot);
     case 'empty':
       return roll < wantedBy(state, lot) * 0.05 ? startBuilding(lot, 1, state) : lot;
     case 'building': {
@@ -44,7 +78,7 @@ export const growLot = (state: CityState, lot: Lot): Lot => {
     case 'active': {
       const next = lot.level + 1;
       const settled = state.day - lot.since > SETTLED_DAYS;
-      const dated = state.day - lot.since > DATED_DAYS && lot.zone !== 'park';
+      const dated = state.day - lot.since > DATED_DAYS && lot.zone !== 'park' && lot.zone !== 'service';
       if (dated && roll > 0.9994) return startBuilding(lot, lot.level, state);
       if (!settled || next > MAX_LEVEL[lot.zone] || roll > 0.007 * wantedBy(state, lot)) return lot;
       return landValue(state.seed, lot, state.lots, state.population) >= valueNeeded(lot.zone, next)
