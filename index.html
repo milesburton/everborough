@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="A procedurally generated 3D city that slowly evolves in your browser." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏙️</text></svg>" />
+    <title>City</title>
+  </head>
+  <body>
+    <main>
+      <canvas aria-label="3D view of the city. Drag to move, scroll to zoom, right-drag to turn." tabindex="0"></canvas>
+
+      <section class="panel stats" aria-label="City status">
+        <h1 id="name">City</h1>
+        <p><span id="date"></span> · <span id="clock"></span> · <span id="sky"></span></p>
+        <dl>
+          <div><dt>Population</dt><dd id="population"></dd></div>
+          <div><dt>Funds</dt><dd id="funds"></dd></div>
+        </dl>
+        <div class="demand" title="Demand for homes, shops and industry. A faded bar means there is too much.">
+          <span><i id="demand-r" class="r"></i>Homes</span>
+          <span><i id="demand-c" class="c"></i>Shops</span>
+          <span><i id="demand-i" class="i"></i>Industry</span>
+        </div>
+      </section>
+
+      <section class="panel" id="lot" aria-live="polite" hidden>
+        <strong id="lot-title"></strong>
+        <span id="lot-detail"></span>
+      </section>
+
+      <section class="panel controls" aria-label="Controls">
+        <fieldset id="speeds" aria-label="Speed"></fieldset>
+        <fieldset aria-label="Zoom">
+          <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+        </fieldset>
+        <select id="weather" aria-label="Change the weather"><option value="">Weather…</option></select>
+        <label><input type="checkbox" id="always-day" /> Always day</label>
+        <button type="button" id="new-city">New city</button>
+      </section>
+
+      <p class="panel" id="news" aria-live="polite"></p>
+
+      <div id="loading"><p id="loading-text">Laying out the streets…</p><div><i id="loading-bar"></i></div></div>
+    </main>
+    <footer>
+      <span id="built"></span>
+      <span>Art by <a href="https://kenney.nl" target="_blank" rel="noreferrer">Kenney</a> (CC0)</span>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

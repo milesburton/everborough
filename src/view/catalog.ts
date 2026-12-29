@@ -1,0 +1,176 @@
+import { hash, pick } from '../sim/random.ts';
+import type { Lot } from '../sim/types.ts';
+import type { ModelId, Models } from './assets.ts';
+
+/** One model placed on a lot. The lot's centre is the origin and +z faces the road. */
+export interface Part {
+  readonly model: ModelId;
+  readonly x: number;
+  readonly z: number;
+  readonly turn: number;
+  readonly scale: number;
+  /** Rises out of the ground while the lot is being built. */
+  readonly structure: boolean;
+}
+
+const ids = (pack: string, prefix: string, names: string): readonly ModelId[] =>
+  [...names].map((name) => `${pack}/${prefix}${name}` as ModelId);
+
+const HOMES = [
+  ids('suburban', 'building-type-', 'acghijmopq'),
+  ids('suburban', 'building-type-', 'bdefklnrstu'),
+];
+const FLATS = ids('commercial', 'building-', 'fghi');
+const TOWERS = ids('commercial', 'building-skyscraper-', 'abcde');
+const SHOPS = ids('commercial', 'building-', 'abcdh');
+const OFFICES = ids('commercial', 'building-', 'ijkl');
+const CENTRES = ids('commercial', 'building-', 'lmn');
+const WORKS = [
+  ids('industrial', 'building-', 'hijkpost'),
+  ids('industrial', 'building-', 'abdegr'),
+  ids('industrial', 'building-', 'cflmnq'),
+];
+const GARDEN: readonly ModelId[] = [
+  'nature/tree_oak',
+  'nature/tree_default',
+  'nature/tree_fat',
+  'nature/plant_bush',
+];
+const PARK: readonly ModelId[] = [
+  'nature/tree_oak',
+  'nature/tree_detailed',
+  'nature/tree_default',
+  'nature/tree_pineRoundA',
+  'nature/plant_bush',
+];
+
+const part = (model: ModelId, x: number, z: number, scale: number, turn = 0, structure = false): Part => ({
+  model,
+  x,
+  z,
+  turn,
+  scale,
+  structure,
+});
+
+/** The largest scale, up to the limit, at which a model fits the space. */
+const scaleToFit = (models: Models, model: ModelId, width: number, depth: number, limit: number): number => {
+  const size = models.get(model);
+  return size ? Math.min(limit, width / size.width, depth / size.depth) : 1;
+};
+
+const single = (models: Models, model: ModelId, limit: number, z = 0): readonly Part[] => [
+  part(model, 0, z, scaleToFit(models, model, 1.86, 1.86 - Math.abs(z), limit), 0, true),
+];
+
+const pair = (models: Models, choices: readonly ModelId[], lot: Lot, limit: number): readonly Part[] =>
+  [-0.49, 0.49].map((x, i) => {
+    const model = pick(choices, hash(Math.floor(lot.variant * 1e6), i));
+    return part(model, x, 0.35, scaleToFit(models, model, 0.95, 1.2, limit), 0, true);
+  });
+
+const greenery = (
+  lot: Lot,
+  choices: readonly ModelId[],
+  spots: readonly (readonly [number, number])[],
+  size: number,
+) =>
+  spots.map(([x, z], i) => {
+    const roll = hash(lot.id, i, 601);
+    return part(pick(choices, roll), x, z, size * (0.8 + hash(lot.id, i, 602) * 0.45), roll * 40);
+  });
+
+const home = (models: Models, lot: Lot): readonly Part[] => {
+  const model = pick(HOMES[lot.level - 1] as readonly ModelId[], lot.variant);
+  const side = lot.variant * 10 - Math.floor(lot.variant * 10) > 0.5 ? 1 : -1;
+  return [
+    part(model, -side * 0.08, -0.02, scaleToFit(models, model, 1.6, 1.3, 1.08), 0, true),
+    part('suburban/driveway-long', side * 0.62, 0.78, 1.1),
+    ...greenery(
+      lot,
+      GARDEN,
+      [
+        [-side * 0.8, 0.76],
+        [side * 0.78, -0.76],
+        [-side * 0.45, -0.82],
+      ],
+      0.5,
+    ),
+  ];
+};
+
+const works = (models: Models, lot: Lot): readonly Part[] => {
+  const model = pick(WORKS[lot.level - 1] as readonly ModelId[], lot.variant);
+  const extras: readonly Part[] =
+    lot.level === 1
+      ? [part('industrial/detail-tank', 0.45, -0.74, 0.7)]
+      : [
+          part(
+            lot.level === 3 ? 'industrial/chimney-large' : 'industrial/chimney-medium',
+            -0.7,
+            -0.68,
+            0.62,
+            0,
+            true,
+          ),
+          part('industrial/detail-tank', 0.5, -0.76, 0.7),
+        ];
+  return [...single(models, model, 1.05, 0.16), ...extras];
+};
+
+const FENCES: readonly Part[] = [-0.62, 0, 0.62].flatMap((at) => [
+  part('roads/construction-fence', at, 0.93, 1.6, Math.PI / 2),
+  part('roads/construction-fence', at, -0.93, 1.6, Math.PI / 2),
+]);
+
+const building = (models: Models, lot: Lot): readonly Part[] => {
+  switch (lot.zone) {
+    case 'park':
+      return greenery(
+        lot,
+        PARK,
+        [
+          [-0.6, -0.6],
+          [0.1, -0.7],
+          [0.7, -0.3],
+          [-0.75, 0.2],
+          [0.55, 0.6],
+          [-0.2, 0.7],
+        ],
+        0.62,
+      );
+    case 'residential':
+      if (lot.level <= 2) return home(models, lot);
+      return lot.level === 3
+        ? pair(models, FLATS, lot, 1.05)
+        : single(models, pick(TOWERS, lot.variant), 1.3);
+    case 'commercial':
+      if (lot.level === 1) return pair(models, SHOPS, lot, 1);
+      if (lot.level === 2) return single(models, pick(OFFICES, lot.variant), 1.2);
+      return single(models, pick(lot.level === 3 ? CENTRES : TOWERS, lot.variant), 1.36);
+    case 'industrial':
+      return works(models, lot);
+  }
+};
+
+const RUBBLE: readonly Part[] = [
+  part('nature/rock_largeA', -0.4, 0.2, 1),
+  part('nature/rock_largeB', 0.35, -0.3, 1.1, 1.2),
+  part('nature/rock_largeA', 0.2, 0.45, 0.7, 2.4),
+  part('roads/construction-barrier', -0.55, 0.9, 1.4),
+  part('roads/construction-barrier', 0.45, 0.9, 1.4),
+];
+
+/** Everything standing on a lot today. */
+export const partsFor = (models: Models, lot: Lot): readonly Part[] => {
+  switch (lot.status) {
+    case 'empty':
+      return [];
+    case 'ruined':
+      return RUBBLE;
+    case 'building':
+      return lot.zone === 'park' ? building(models, lot) : [...building(models, lot), ...FENCES];
+    case 'active':
+      return building(models, lot);
+  }
+};

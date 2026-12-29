@@ -1,0 +1,44 @@
+---
+title: Architecture
+description: How the simulation, view and interface fit together.
+---
+
+```text
+seed ──> world (terrain, street plan)
+              │
+commands ──> tick(state, world, commands) ──> next state
+   ▲                                             │
+   ├── automatic mayor                           ├──> 3D view
+   └── player tools (planned)                    └──> HUD and save
+```
+
+| Folder | Job |
+| --- | --- |
+| `src/sim/` | The city itself. Pure functions over plain data |
+| `src/view/` | Draws a state with Three.js. Never changes it |
+| `src/ui/` | The panels and buttons |
+| `src/main.ts` | The clock: runs ticks, draws frames and saves |
+| `tools/` | Prepares the art |
+
+## State
+
+`CityState` is plain JSON: the seed, day, funds, roads, lots, weather and recent news. The terrain and street
+plan are worked out from the seed, so they are not saved. A save is just the state as text.
+
+## Randomness
+
+`hash(seed, day, id, purpose)` gives a repeatable number between 0 and 1. No random generator is stored, so
+a reloaded city carries on exactly as it would have.
+
+Traffic uses ordinary randomness, because it is decoration and does not affect the city.
+
+## Drawing
+
+- Each model is one instanced mesh. A city of 17,000 people takes about 180 draw calls.
+- Weather and time of day are shared shader values, so snow, wet roads, cloud shadow and lit windows change
+  everywhere at once.
+- Windows are found by their colour in the texture, which avoids editing any models.
+- If frames stay slow for a few seconds, the view lowers its resolution, then turns shadows off.
+
+On the development laptop (Radeon 780M graphics), a city of 18,000 people held 60 frames a second at 1280 by
+800. It has not been measured on a phone.

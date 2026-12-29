@@ -1,0 +1,42 @@
+// @ts-check
+import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
+
+export default defineConfig({
+  integrations: [
+    starlight({
+      title: 'Everborough docs',
+      description: 'How the evolving city works, and how to change it.',
+      locales: { root: { label: 'English', lang: 'en-GB' } },
+      sidebar: [
+        { label: 'Overview', slug: 'index' },
+        {
+          label: 'Guides',
+          items: [
+            { label: 'Exploring the city', slug: 'guides/exploring' },
+            { label: 'Developing', slug: 'guides/developing' },
+            { label: 'Adding art', slug: 'guides/art' },
+            { label: 'Hosting', slug: 'guides/hosting' },
+          ],
+        },
+        {
+          label: 'Reference',
+          items: [
+            { label: 'Architecture', slug: 'reference/architecture' },
+            { label: 'Simulation rules', slug: 'reference/simulation' },
+            { label: 'Weather', slug: 'reference/weather' },
+            { label: 'Credits and licences', slug: 'reference/credits' },
+            { label: 'Roadmap', slug: 'reference/roadmap' },
+          ],
+        },
+        {
+          label: 'Decisions',
+          items: [
+            { label: 'Commands drive the city', slug: 'decisions/commands' },
+            { label: 'Static, with no backend', slug: 'decisions/static' },
+          ],
+        },
+      ],
+    }),
+  ],
+});
