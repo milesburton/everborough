@@ -1,4 +1,5 @@
 import {
+  Box3,
   NeutralToneMapping,
   PCFShadowMap,
   Plane,
@@ -9,10 +10,10 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { World } from '../sim/city.ts';
-import type { CityState } from '../sim/types.ts';
+import type { CityState, Lot } from '../sim/types.ts';
 import { loadModels } from './assets.ts';
 import { createCamera } from './camera.ts';
-import { createCityView } from './city.ts';
+import { createCityView, heightOf } from './city.ts';
 import { createEffects } from './effects.ts';
 import { createGround } from './ground.ts';
 import { createAtmosphere } from './materials.ts';
@@ -95,18 +96,39 @@ export const createView = async (
 
   const raycaster = new Raycaster();
   const floor = new Plane(new Vector3(0, 1, 0), 0);
-  /** The grid position under a point on the page. */
-  const pick = (clientX: number, clientY: number): { readonly x: number; readonly z: number } | undefined => {
-    const box = canvas.getBoundingClientRect();
+  const aim = (clientX: number, clientY: number): void => {
+    const bounds = canvas.getBoundingClientRect();
     const pointer = new Vector2(
-      ((clientX - box.left) / box.width) * 2 - 1,
-      1 - ((clientY - box.top) / box.height) * 2,
+      ((clientX - bounds.left) / bounds.width) * 2 - 1,
+      1 - ((clientY - bounds.top) / bounds.height) * 2,
     );
     // The camera may have moved since the last frame was drawn.
     view.camera.updateMatrixWorld();
     raycaster.setFromCamera(pointer, view.camera);
+  };
+  /** The grid position under a point on the page. */
+  const pick = (clientX: number, clientY: number): { readonly x: number; readonly z: number } | undefined => {
+    aim(clientX, clientY);
     const hit = raycaster.ray.intersectPlane(floor, new Vector3());
     return hit ? { x: Math.floor(hit.x), z: Math.floor(hit.z) } : undefined;
+  };
+
+  const box = new Box3();
+  const corner = new Vector3();
+  const heights = new WeakMap<Lot, number>();
+  /** The nearest building under a point on the page, or the plot if it is bare. */
+  const pickLot = (clientX: number, clientY: number, lots: readonly Lot[]): Lot | undefined => {
+    aim(clientX, clientY);
+    const { ray } = raycaster;
+    return lots.reduce<{ readonly lot: Lot; readonly gap: number } | undefined>((nearest, lot) => {
+      const height = heights.get(lot) ?? heightOf(models, lot);
+      heights.set(lot, height);
+      box.min.set(lot.x + 0.08, 0, lot.z + 0.08);
+      box.max.set(lot.x + 1.92, height, lot.z + 1.92);
+      const hit = ray.intersectBox(box, corner);
+      const gap = hit ? hit.distanceTo(ray.origin) : Number.POSITIVE_INFINITY;
+      return gap < (nearest?.gap ?? Number.POSITIVE_INFINITY) ? { lot, gap } : nearest;
+    }, undefined)?.lot;
   };
 
   /** Moves the camera over a spot, keeping the angle. */
@@ -138,6 +160,7 @@ export const createView = async (
     goTo,
     restore,
     pick,
+    pickLot,
     zoom: view.zoom,
     camera: view.camera,
     controls: view.controls,

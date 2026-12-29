@@ -1,10 +1,10 @@
 import { APP_NAME } from '../config.ts';
 import { DISASTER_NAMES } from '../sim/disasters.ts';
-import { capacity, dailyBalance } from '../sim/economy.ts';
-import { SERVICE_NAMES } from '../sim/response.ts';
-import type { CityState, DisasterKind, Lot, WeatherKind, Zone } from '../sim/types.ts';
+import { dailyBalance } from '../sim/economy.ts';
+import type { CityState, DisasterKind, WeatherKind } from '../sim/types.ts';
 import { monthOf, WEATHER_NAMES } from '../sim/weather.ts';
 import type { SavedCity } from '../storage.ts';
+import type { Description } from './describe.ts';
 
 const MONTHS = [
   'January',
@@ -20,50 +20,7 @@ const MONTHS = [
   'November',
   'December',
 ];
-const ZONES: Readonly<Record<Zone, string>> = {
-  residential: 'Homes',
-  commercial: 'Shops and offices',
-  industrial: 'Industry',
-  park: 'Park',
-  service: 'Public service',
-};
-const CAUSES = {
-  fire: 'Destroyed by fire',
-  tornado: 'Destroyed by a tornado',
-  flood: 'Destroyed by flooding',
-  earthquake: 'Destroyed by an earthquake',
-  meteor: 'Destroyed by a meteor',
-  saucer: 'Destroyed by aliens',
-} as const;
-
 export const dateText = (day: number): string => `${MONTHS[monthOf(day)]}, year ${Math.floor(day / 360) + 1}`;
-
-export const lotText = (lot: Lot): readonly [string, string] => {
-  const homes = lot.zone === 'residential';
-  const name = lot.service ? SERVICE_NAMES[lot.service] : ZONES[lot.zone];
-  switch (lot.status) {
-    case 'empty':
-      return [name, 'Vacant plot'];
-    case 'building':
-      return [name, `Under construction, ${Math.floor(lot.progress * 100)}%`];
-    case 'ruined':
-      return [
-        name,
-        `${lot.cause ? CAUSES[lot.cause] : 'Destroyed'}. ${lot.trapped ? `${lot.trapped} to rescue` : `Clearing, ${Math.floor(lot.progress * 100)}%`}`,
-      ];
-    case 'burning':
-      return [name, `On fire, ${Math.floor((lot.damage ?? 0) * 100)}% damaged`];
-    case 'active':
-      return [
-        name,
-        lot.service
-          ? 'Ready to respond'
-          : lot.zone === 'park'
-            ? 'Raises nearby land value'
-            : `Density ${lot.level} · ${capacity(lot)} ${homes ? 'residents' : 'jobs'}`,
-      ];
-  }
-};
 
 /** A one-line summary of any emergency, and where to look. */
 export const alertFor = (
@@ -253,13 +210,81 @@ export const createHud = (actions: HudActions) => {
   const showSpeed = (speed: number): void => {
     for (const entry of buttons) entry.button.setAttribute('aria-pressed', String(entry.speed === speed));
   };
-  const showLot = (lot: Lot | undefined): void => {
+  const showLot = (lot: Description | undefined, at?: { readonly x: number; readonly y: number }): void => {
     card.hidden = !lot;
     if (!lot) return;
-    const [title, detail] = lotText(lot);
-    element('lot-title').textContent = title;
-    element('lot-detail').textContent = detail;
+    element('lot-title').textContent = lot.title;
+    element('lot-place').textContent = lot.place;
+    element('lot-rows').replaceChildren(
+      ...lot.rows.map(({ label, value, tone }) => {
+        const row = document.createElement('div');
+        const name = document.createElement('dt');
+        const detail = document.createElement('dd');
+        name.textContent = label;
+        detail.textContent = value;
+        if (tone) detail.className = tone;
+        row.append(name, detail);
+        return row;
+      }),
+    );
+    element('lot-why').textContent = lot.why.join(' ');
+    element('lot-why').hidden = lot.why.length === 0;
+    // Beside the pointer, or in the corner after a tap.
+    card.classList.toggle('floating', Boolean(at));
+    if (!at) {
+      card.style.removeProperty('translate');
+      return;
+    }
+    const room = card.parentElement?.getBoundingClientRect();
+    if (!room) return;
+    const [w, h] = [card.offsetWidth, card.offsetHeight];
+    const x = at.x + 18 + w > room.width ? at.x - w - 18 : at.x + 18;
+    const y = Math.max(8, Math.min(at.y + 14, room.height - h - 8));
+    card.style.translate = `${Math.max(8, x)}px ${y}px`;
   };
+
+  const report = element('report');
+  const reportToggle = element('report-toggle');
+  const showReport = (open: boolean): void => {
+    report.hidden = !open;
+    reportToggle.setAttribute('aria-expanded', String(open));
+  };
+  reportToggle.addEventListener('click', () => showReport(Boolean(report.hidden)));
+  element('report-close').addEventListener('click', () => showReport(false));
+
+  interface Entry {
+    readonly text: string;
+    readonly x: number;
+    readonly z: number;
+  }
+  const fill = (id: string, entries: readonly Entry[], none: string): void => {
+    const target = element(id);
+    const key = entries.map((entry) => entry.text).join('|') || none;
+    if (target.dataset.key === key) return;
+    target.dataset.key = key;
+    const items = entries.map(({ text, x, z }) => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.addEventListener('click', () => actions.goTo(x, z));
+      item.append(button);
+      return item;
+    });
+    if (items.length === 0) {
+      const item = document.createElement('li');
+      item.textContent = none;
+      items.push(item);
+    }
+    target.replaceChildren(...items);
+  };
+  /** What people need, and what has just been built because of it. */
+  const updateReport = (needs: readonly Entry[], plans: readonly Entry[]): void => {
+    fill('needs', needs, 'Nobody is going short at the moment.');
+    fill('plans', plans, 'Nothing planned recently. Turn on the automatic mayor, or build it yourself.');
+  };
+  const isReportOpen = (): boolean => !report.hidden;
+
   const progress = (done: number): void => {
     element('loading-bar').style.width = `${Math.round(done * 100)}%`;
   };
@@ -296,6 +321,8 @@ export const createHud = (actions: HudActions) => {
     showAlwaysDay,
     showSpeed,
     showLot,
+    updateReport,
+    isReportOpen,
     progress,
     ready,
     fail,

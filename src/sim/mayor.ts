@@ -1,11 +1,25 @@
 import { GRID } from '../config.ts';
 import { roadCost } from './commands.ts';
-import { COST } from './economy.ts';
+import { COST, capacity } from './economy.ts';
 import { cellsOf, cellsTaken } from './lots.ts';
+import {
+  COVER,
+  COVERS,
+  type Cover,
+  type District,
+  districtOf,
+  homesWithout,
+  needsOf,
+  peopleReached,
+  SHOP_REACH,
+  stationsOf,
+  surveyDistricts,
+  WORK_REACH,
+} from './needs.ts';
 import type { Block, Plan } from './plan.ts';
 import { hash } from './random.ts';
 import type { Terrain } from './terrain.ts';
-import type { CityState, Command, Lot, LotSite, Service, Zone } from './types.ts';
+import type { CityState, Command, Lot, LotSite, Reason, Zone } from './types.ts';
 
 /** The mayor makes at most one decision every this many days. */
 const MEETING_EVERY = 12;
@@ -18,13 +32,37 @@ const middle = (block: Block) => ({
 /** Industry gathers on one side of town, chosen by the seed. */
 const industrySide = (seed: number): number => hash(seed, 501) * Math.PI * 2;
 
-const score = (state: CityState, block: Block, zone: Zone): number => {
+/** Where the wanted zone is most needed, and by how many people. */
+interface Focus {
+  readonly x: number;
+  readonly z: number;
+  readonly why: Reason;
+}
+
+const focusFor = (districts: readonly District[], zone: Zone): Focus | undefined => {
+  const lack = (district: District): number =>
+    zone === 'industrial'
+      ? district.workless
+      : zone === 'commercial'
+        ? district.shopless
+        : district.vacancies;
+  const worst = cheapest(districts, (district) => -lack(district));
+  const kind = zone === 'industrial' ? 'work' : zone === 'commercial' ? 'shops' : 'homes';
+  return worst && lack(worst) >= 10
+    ? { x: worst.x, z: worst.z, why: { kind, people: lack(worst), district: worst.id } }
+    : undefined;
+};
+
+/** Lower is better: close to whoever needs it, but still a sensible place for that kind of building. */
+const score = (state: CityState, block: Block, zone: Zone, focus: Focus | undefined): number => {
   const { x, z } = middle(block);
   const distance = Math.hypot(x, z);
   const angle = industrySide(state.seed);
   const towards = x * Math.cos(angle) + z * Math.sin(angle);
   const whim = hash(state.seed, block.id, 502) * 9;
-  return zone === 'industrial' ? distance * 0.6 - towards * 1.1 + whim : distance + towards * 0.35 + whim;
+  const sense = zone === 'industrial' ? distance * 0.6 - towards * 1.1 : distance + towards * 0.35;
+  const gap = focus ? Math.hypot(x + GRID / 2 - focus.x, z + GRID / 2 - focus.z) : 0;
+  return sense * (focus ? 0.6 : 1) + gap * 0.7 + whim;
 };
 
 const cheapest = <T>(items: readonly T[], cost: (item: T) => number): T | undefined =>
@@ -50,7 +88,7 @@ const zoneFor = (state: CityState, block: Block, site: LotSite, wanted: Zone, i:
   return wanted === 'residential' && roll > 0.92 && site.x === block.x ? 'commercial' : wanted;
 };
 
-const openBlock = (state: CityState, block: Block, wanted: Zone): readonly Command[] => {
+const openBlock = (state: CityState, block: Block, wanted: Zone, why: Reason): readonly Command[] => {
   const zones = block.sites.map((site, i) => ({ site, zone: zoneFor(state, block, site, wanted, i) }));
   const kinds = [...new Set(zones.map(({ zone }) => zone))];
   return [
@@ -59,45 +97,94 @@ const openBlock = (state: CityState, block: Block, wanted: Zone): readonly Comma
       (zone): Command => ({
         type: 'zone',
         zone,
+        why: zone === 'park' ? { kind: 'park' } : zone === wanted ? why : { kind: 'shops' },
         sites: zones.filter((entry) => entry.zone === zone).map(({ site }) => site),
       }),
     ),
   ];
 };
 
-/** Population needed for the first of each service, and for each one after that. */
-const SERVICE_NEEDS: readonly (readonly [Service, number, number])[] = [
-  ['fire', 180, 4000],
-  ['police', 600, 9000],
-  ['hospital', 900, 9000],
+/** A station is worth building once it would bring cover to this many people. */
+const WORTHWHILE: Readonly<Record<Cover, number>> = { fire: 260, police: 700, hospital: 700 };
+
+/** Population needed for the first military base, and for each one after that. */
+const BASES: readonly (readonly ['army' | 'airbase', number, number])[] = [
   ['army', 2500, 30000],
   ['airbase', 4000, 40000],
 ];
 
-/** Stations take over a vacant or small plot. Emergency services spread out; the military stays at the edge. */
-const stationSite = (state: CityState, service: Service): Lot | undefined => {
-  const taken = state.lots.filter((lot) => lot.service === service);
-  const free = state.lots.filter(
+/** Stations take over a vacant or small plot. */
+const plotsForStations = (state: CityState): readonly Lot[] =>
+  state.lots.filter(
     (lot) =>
       lot.zone !== 'park' &&
       lot.zone !== 'service' &&
       (lot.status === 'empty' || (lot.status === 'active' && lot.level === 1)),
   );
-  const fromCentre = (lot: Lot) => Math.hypot(lot.x - GRID / 2, lot.z - GRID / 2);
-  const cover = (lot: Lot) =>
-    Math.min(40, ...taken.map((other) => Math.hypot(other.x - lot.x, other.z - lot.z)));
-  return service === 'army' || service === 'airbase'
-    ? cheapest(free, (lot) => -fromCentre(lot))
-    : cheapest(free, (lot) => fromCentre(lot) - cover(lot) * 1.5);
-};
 
-const serviceCommand = (state: CityState): readonly Command[] => {
-  const missing = SERVICE_NEEDS.find(([service, first, more]) => {
-    const wanted = state.population < first ? 0 : 1 + Math.floor((state.population - first) / more);
+const fromCentre = (lot: Lot): number => Math.hypot(lot.x - GRID / 2, lot.z - GRID / 2);
+
+/**
+ * Emergency services go where most people are out of reach. The military stays at the edge.
+ * Returns undefined when no station is needed, and nothing while saving up for one.
+ */
+const serviceCommand = (state: CityState): readonly Command[] | undefined => {
+  const affordable = (command: Command): readonly Command[] =>
+    state.funds >= COST.service * 1.2 ? [command] : [];
+  const free = plotsForStations(state);
+  for (const cover of COVERS) {
+    if (state.population < COVER[cover].from) continue;
+    const without = homesWithout(state.lots, cover);
+    const first = stationsOf(state.lots, cover, true).length === 0;
+    const uncovered = without.reduce((total, home) => total + capacity(home), 0);
+    if (!first && uncovered < WORTHWHILE[cover]) continue;
+    const helped = new Map(free.map((lot) => [lot.id, peopleReached(without, cover, lot)]));
+    const best = cheapest(free, (lot) => -(helped.get(lot.id) ?? 0) + fromCentre(lot) * 0.5);
+    const people = best ? (helped.get(best.id) ?? 0) : 0;
+    if (best && (first || people >= WORTHWHILE[cover]))
+      return affordable({
+        type: 'buildService',
+        lot: best.id,
+        service: cover,
+        why: first ? { kind: cover } : { kind: cover, people, district: districtOf(best) },
+      });
+  }
+  const base = BASES.find(([service, from, more]) => {
+    const wanted = state.population < from ? 0 : 1 + Math.floor((state.population - from) / more);
     return state.lots.filter((lot) => lot.service === service).length < wanted;
   });
-  const site = missing && state.funds > COST.service * 1.5 ? stationSite(state, missing[0]) : undefined;
-  return missing && site ? [{ type: 'buildService', lot: site.id, service: missing[0] }] : [];
+  const site = base && cheapest(free, (lot) => -fromCentre(lot));
+  // Bases can wait until there is money to spare.
+  return base && site && state.funds >= COST.service * 3
+    ? [{ type: 'buildService', lot: site.id, service: base[0], why: { kind: base[0] } }]
+    : undefined;
+};
+
+/** With no land left, small homes make way for whatever a district badly lacks. */
+const REDEVELOP_EVERY = 60;
+const BADLY_NEEDED = 700;
+
+const redevelop = (state: CityState): readonly Command[] => {
+  if (state.day % REDEVELOP_EVERY !== 0) return [];
+  const need = needsOf(surveyDistricts(state)).find(
+    ({ kind, people }) => (kind === 'work' || kind === 'shops') && people >= BADLY_NEEDED,
+  );
+  if (!need) return [];
+  const reach = need.kind === 'work' ? WORK_REACH : SHOP_REACH;
+  const gap = (lot: Lot) => Math.hypot(lot.x + 1 - need.x, lot.z + 1 - need.z);
+  const plots = state.lots
+    .filter((lot) => lot.zone === 'residential' && lot.level <= 2 && gap(lot) < reach * 0.8)
+    .filter((lot) => lot.status === 'empty' || lot.status === 'active')
+    .toSorted((a, b) => a.level - b.level || gap(a) - gap(b))
+    .slice(0, 3);
+  const why: Reason = {
+    kind: need.kind === 'work' ? 'work' : 'shops',
+    people: need.people,
+    district: need.district,
+  };
+  return plots.length > 0
+    ? [{ type: 'rezone', lots: plots.map((lot) => lot.id), zone: 'commercial', why }]
+    : [];
 };
 
 /**
@@ -107,9 +194,8 @@ const serviceCommand = (state: CityState): readonly Command[] => {
 export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): readonly Command[] => {
   if (!state.autoMayor || state.day % MEETING_EVERY !== 0) return [];
   const service = serviceCommand(state);
-  if (service.length > 0) return service;
+  if (service) return service;
   const wanted = pressing(state);
-  if (!wanted) return [];
 
   const roads = new Set(state.roads);
   const taken = cellsTaken(state.lots);
@@ -131,14 +217,23 @@ export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): r
       terrain,
       cells.filter((cell) => !roads.has(cell)),
     );
-  if (crossing && price(crossing.roads) < state.funds && !crossing.roads.some((cell) => taken.has(cell)))
-    return [{ type: 'buildRoad', cells: crossing.roads }];
+  if (
+    wanted &&
+    crossing &&
+    price(crossing.roads) < state.funds &&
+    !crossing.roads.some((cell) => taken.has(cell))
+  )
+    return [{ type: 'buildRoad', cells: crossing.roads, why: { kind: 'bridge' } }];
 
+  if (reachable.length === 0) return redevelop(state);
+  if (!wanted) return [];
   const affordable = reachable.filter(
     (block) => price(block.roads) + block.sites.length * COST.lot < state.funds,
   );
-  const block = cheapest(affordable, (candidate) => score(state, candidate, wanted));
-  return block ? openBlock(state, block, wanted) : [];
+  const focus = focusFor(surveyDistricts(state), wanted);
+  const block = cheapest(affordable, (candidate) => score(state, candidate, wanted, focus));
+  const overall = { residential: 'homes', commercial: 'shops', industrial: 'work' } as const;
+  return block ? openBlock(state, block, wanted, focus?.why ?? { kind: overall[wanted] }) : [];
 };
 
 const bridgesBuilt = (plan: Plan, roads: ReadonlySet<number>): number =>

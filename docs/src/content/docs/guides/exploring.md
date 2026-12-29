@@ -10,7 +10,7 @@ description: Controls for moving around, changing speed and calling up weather.
 | Move | Drag | One finger | WASD or arrow keys |
 | Zoom | Wheel | Pinch | Page Up and Page Down |
 | Turn and tilt | Right-drag | Two fingers | Q and E turn |
-| Inspect a plot | Click | Tap | |
+| Inspect a building | Hover, or click to keep it open | Tap | |
 | Pause or resume | Pause button | Pause button | Space |
 
 ## The panel
@@ -19,6 +19,16 @@ description: Controls for moving around, changing speed and calling up weather.
 
 **Homes**, **Shops** and **Industry** show what the city is short of. A full bar is strong demand. A faded
 bar means there is too much already.
+
+## Building details
+
+Hover over a building to see who lives or works there, how desirable the area is, whether work, shops and help are close
+by, and what it is waiting for before it can grow. **Why here** gives the reason it was built.
+
+## City report
+
+**City report** lists what each district is short of, and why the mayor's latest projects went where they did. Choose any
+line to go there. If you run the city yourself, use it to decide what to build next.
 
 ## Controls along the bottom
 

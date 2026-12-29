@@ -26,6 +26,9 @@ You mark out land and the city builds on it when there is demand, so nothing app
 | 7 to 0, and − | Fire, Police, Hospital, Army, Air base | Click beside a road | £600 |
 | = | Demolish | Drag over anything | £20 a building, £2 a road tile. Vacant plots are free |
 
+For a fire station, police station or hospital, the preview also shows how many more residents it would protect. **City
+report** shows where they are needed.
+
 The preview shows what will be built and what it costs before you let go. Red means it cannot be done, and the message
 says why.
 

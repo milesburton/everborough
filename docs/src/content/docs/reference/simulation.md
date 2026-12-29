@@ -17,16 +17,34 @@ grid planned from the seed. The city opens the plan block by block, so it spread
 - Homes are wanted when there are more jobs than workers.
 - Shops and industry are wanted when there are more residents than they can serve.
 
+## Local needs
+
+The map is divided into named districts. The names depend on the seed. In each one, the game works out:
+
+| Need | Counts people who are |
+| --- | --- |
+| Work | without a job within 30 tiles of the district's centre |
+| Shops | short of shops within 18 tiles |
+| Fire | more than 20 tiles from a fire station, once the city has 180 people |
+| Police | more than 24 tiles from a police station, once it has 600 |
+| Hospital | more than 26 tiles from a hospital, once it has 900 |
+
+Homes and shops without that help lose land value and stop growing, so a neglected area stays poor. Good cover raises it a
+little.
+
 ## The automatic mayor
 
-Every 12 days the mayor looks for the zone in shortest supply. If fewer than three plots of that kind are
-free, it opens the best affordable block:
+Every 12 days the mayor makes at most one decision, in this order:
 
-- homes and shops near the centre
-- industry on one side of town, chosen by the seed
-- parks and corner shops mixed in
+1. **Emergency cover.** If a service is missing or enough people are out of reach, it builds a station where that helps
+   most people. If it cannot afford one, it saves up.
+2. **An army or air base,** once the city is large enough and has money to spare.
+3. **A bridge,** as the city grows.
+4. **A new block,** for whatever the whole city is shortest of, placed near the district that needs it most.
+5. **Redevelopment,** when no land is left. Every 60 days, up to three small homes near a district badly short of work or
+   shops make way for shops and offices.
 
-Bridges come first at 350 people, then one more for about every 1,500.
+Each decision is announced with its reason and place, and every plot remembers why it was chosen.
 
 ## Buildings
 
@@ -39,7 +57,8 @@ demand and its land value is high enough.
 | Shops and offices (jobs) | 10 | 34 | 110 | 420 |
 | Industry (jobs) | 16 | 38 | 80 | |
 
-Land value rises near the centre, the river and parks, and as the city grows. Nearby industry lowers it.
+Land value rises near the centre, the river and parks, and as the city grows. Nearby industry and missing emergency
+cover lower it.
 After 900 days a building may be replaced by another of the same size, so an old city keeps changing.
 
 ## Services

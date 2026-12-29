@@ -5,6 +5,26 @@ export type LotStatus = 'empty' | 'building' | 'active' | 'burning' | 'ruined';
 export type Facing = 'north' | 'south' | 'east' | 'west';
 export type Cause = 'fire' | 'tornado' | 'flood' | 'earthquake' | 'meteor' | 'saucer';
 
+/** Why something was built, kept short because every lot carries one. */
+export interface Reason {
+  readonly kind:
+    | 'homes'
+    | 'work'
+    | 'shops'
+    | 'fire'
+    | 'police'
+    | 'hospital'
+    | 'army'
+    | 'airbase'
+    | 'park'
+    | 'bridge'
+    | 'player'
+    | 'founding';
+  readonly people?: number;
+  /** The district whose need it answers. */
+  readonly district?: number;
+}
+
 export interface LotSite {
   /** The top-left cell. Every lot is two by two tiles. */
   readonly x: number;
@@ -25,6 +45,10 @@ export interface Lot extends LotSite {
   /** The day the current status began. */
   readonly since: number;
   readonly cause?: Cause;
+  /** Why this land was chosen. */
+  readonly why?: Reason;
+  /** What prompted the latest building work. */
+  readonly work?: 'upgraded' | 'renewed' | 'rebuilt';
   /** What a service lot provides. */
   readonly service?: Service;
   /** How fierce a fire is, 0 to 1. */
@@ -104,6 +128,11 @@ export interface Demand {
 export interface NewsItem {
   readonly day: number;
   readonly text: string;
+  /** Where it happened. */
+  readonly x?: number;
+  readonly z?: number;
+  /** Set when this explains a decision to build. */
+  readonly plan?: true;
 }
 
 export interface CityState {
@@ -128,13 +157,19 @@ export interface CityState {
 
 /** Everything that changes the city goes through a command, whoever sends it. */
 export type Command =
-  | { readonly type: 'buildRoad'; readonly cells: readonly number[] }
-  | { readonly type: 'zone'; readonly sites: readonly LotSite[]; readonly zone: Zone }
+  | { readonly type: 'buildRoad'; readonly cells: readonly number[]; readonly why?: Reason }
+  | { readonly type: 'zone'; readonly sites: readonly LotSite[]; readonly zone: Zone; readonly why?: Reason }
+  | {
+      readonly type: 'rezone';
+      readonly lots: readonly number[];
+      readonly zone: Exclude<Zone, 'service'>;
+      readonly why?: Reason;
+    }
   | { readonly type: 'demolish'; readonly cells: readonly number[] }
   | { readonly type: 'placeService'; readonly site: LotSite; readonly service: Service }
   | { readonly type: 'cancelBuild'; readonly roads: readonly number[]; readonly lots: readonly number[] }
   | { readonly type: 'setAutoMayor'; readonly enabled: boolean }
   | { readonly type: 'setWeather'; readonly kind: WeatherKind }
-  | { readonly type: 'buildService'; readonly lot: number; readonly service: Service }
+  | { readonly type: 'buildService'; readonly lot: number; readonly service: Service; readonly why?: Reason }
   | { readonly type: 'startDisaster'; readonly kind: DisasterKind }
   | { readonly type: 'setDisasters'; readonly enabled: boolean };

@@ -1,6 +1,7 @@
 import { attempt } from './commands.ts';
 import { COST } from './economy.ts';
 import { areaBetween, cellsIn, cellsOf, faceRoad, roadPath, sitesIn } from './lots.ts';
+import { COVERS, peopleHelped } from './needs.ts';
 import { SERVICE_NAMES } from './response.ts';
 import type { Terrain } from './terrain.ts';
 import type { CityState, Command, Service, Zone } from './types.ts';
@@ -58,7 +59,10 @@ const draft = (
       const site = nearestSite(state, terrain, to);
       const cells = site ? cellsOf(site) : cellsOf(to);
       const command: Command | undefined = site && { type: 'placeService', site, service: tool.service };
-      return { ...(command ? { command } : {}), cells, summary: SERVICE_NAMES[tool.service] };
+      const cover = COVERS.find((c) => c === tool.service);
+      const gain = site && cover ? peopleHelped(state.lots, cover, site) : undefined;
+      const reach = gain === undefined ? '' : ` for ${gain.toLocaleString('en-GB')} more residents`;
+      return { ...(command ? { command } : {}), cells, summary: `${SERVICE_NAMES[tool.service]}${reach}` };
     }
     case 'demolish': {
       const area = cellsIn(areaBetween(from, to));

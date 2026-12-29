@@ -3,18 +3,22 @@ import { COST } from './economy.ts';
 import { cellsOf, cellsTaken, hasRoad, isFree } from './lots.ts';
 import { hash } from './random.ts';
 import type { Terrain } from './terrain.ts';
-import type { CityState, Command, Lot, LotSite, NewsItem, Service, Zone } from './types.ts';
+import type { CityState, Command, Lot, LotSite, NewsItem, Reason, Service, Zone } from './types.ts';
 import { beginWeather } from './weather.ts';
 
-export const withNews = (state: CityState, text: string): CityState => ({
+export const withItem = (state: CityState, item: Omit<NewsItem, 'day'>): CityState => ({
   ...state,
-  news: [{ day: state.day, text } satisfies NewsItem, ...state.news].slice(0, 30),
+  news: [{ day: state.day, ...item }, ...state.news].slice(0, 40),
 });
+
+export const withNews = (state: CityState, text: string): CityState => withItem(state, { text });
 
 /** The city after a command and what it cost, or why it was refused. */
 export type Outcome =
   { readonly state: CityState; readonly cost: number } | { readonly problem: string; readonly cost: number };
 
+/** Commands without a stated reason come from the player. */
+const PLAYER: Reason = { kind: 'player' };
 const NO_MONEY = 'Not enough money';
 
 const pay = (state: CityState, cost: number, change: Partial<CityState>): Outcome =>
@@ -61,7 +65,13 @@ const createLot = (
 const nextId = ({ lots, units }: CityState): number =>
   Math.max(0, ...lots.map((lot) => lot.id), ...units.flatMap((unit) => [unit.home, unit.target])) + 1;
 
-const zoneLots = (state: CityState, terrain: Terrain, sites: readonly LotSite[], zone: Zone): Outcome => {
+const zoneLots = (
+  state: CityState,
+  terrain: Terrain,
+  sites: readonly LotSite[],
+  zone: Zone,
+  why: Reason,
+): Outcome => {
   const roads = new Set(state.roads);
   const taken = cellsTaken(state.lots);
   const open = sites.filter((site) => isFree(terrain, roads, taken, site));
@@ -71,7 +81,7 @@ const zoneLots = (state: CityState, terrain: Terrain, sites: readonly LotSite[],
   if (free.length === 0) return { problem: 'Plots must be beside a road', cost };
   const id = nextId(state);
   return pay(state, cost, {
-    lots: [...state.lots, ...free.map((site, i) => createLot(state, site, id + i, zone))],
+    lots: [...state.lots, ...free.map((site, i) => createLot(state, site, id + i, zone, { why }))],
   });
 };
 
@@ -83,16 +93,34 @@ const placeService = (state: CityState, terrain: Terrain, site: LotSite, service
   if (!isFree(terrain, roads, cellsTaken(state.lots), site))
     return { problem: 'No free, flat land here', cost: COST.service };
   if (!hasRoad(roads, site)) return { problem: 'It must be beside a road', cost: COST.service };
-  const lot = createLot(state, site, nextId(state), 'service', station(service, state.day));
+  const lot = createLot(state, site, nextId(state), 'service', {
+    ...station(service, state.day),
+    why: PLAYER,
+  });
   return pay(state, COST.service, { lots: [...state.lots, lot] });
 };
 
-const convertToService = (state: CityState, id: number, service: Service): Outcome => {
+const convertToService = (state: CityState, id: number, service: Service, why: Reason): Outcome => {
   const lot = state.lots.find((candidate) => candidate.id === id);
   const free = lot && lot.zone !== 'service' && (lot.status === 'empty' || lot.status === 'active');
   if (!free) return { problem: 'That plot is not available', cost: COST.service };
   return pay(state, COST.service, {
-    lots: state.lots.map((other) => (other === lot ? { ...lot, ...station(service, state.day) } : other)),
+    lots: state.lots.map((other) =>
+      other === lot ? { ...lot, ...station(service, state.day), why } : other,
+    ),
+  });
+};
+
+/** Clears small buildings and hands their plots to another use. */
+const rezone = (state: CityState, ids: readonly number[], zone: Zone, why: Reason): Outcome => {
+  const wanted = new Set(ids);
+  const lots = state.lots.filter((lot) => wanted.has(lot.id));
+  const small = (lot: Lot) => lot.status === 'empty' || (lot.status === 'active' && lot.level <= 2);
+  const cost = lots.length * (COST.lot + COST.bulldoze);
+  if (lots.length === 0 || !lots.every((lot) => small(lot) && lot.zone !== 'service' && lot.zone !== zone))
+    return { problem: 'These plots cannot be redeveloped', cost };
+  return pay(state, cost, {
+    lots: state.lots.map((lot) => (wanted.has(lot.id) ? createLot(state, lot, lot.id, zone, { why }) : lot)),
   });
 };
 
@@ -156,11 +184,13 @@ export const attempt = (state: CityState, terrain: Terrain, command: Command): O
     case 'buildRoad':
       return buildRoad(state, terrain, command.cells);
     case 'zone':
-      return zoneLots(state, terrain, command.sites, command.zone);
+      return zoneLots(state, terrain, command.sites, command.zone, command.why ?? PLAYER);
     case 'placeService':
       return placeService(state, terrain, command.site, command.service);
     case 'buildService':
-      return convertToService(state, command.lot, command.service);
+      return convertToService(state, command.lot, command.service, command.why ?? PLAYER);
+    case 'rezone':
+      return rezone(state, command.lots, command.zone, command.why ?? PLAYER);
     case 'demolish':
       return demolish(state, command.cells);
     case 'cancelBuild':

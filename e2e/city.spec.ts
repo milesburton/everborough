@@ -33,6 +33,10 @@ test('the city loads, survives a disaster and is there when you come back', asyn
   const { day } = await glance(page);
   await expect.poll(async () => (await glance(page)).day, { timeout: 60_000 }).toBeGreaterThan(day);
 
+  await page.click('#report-toggle');
+  await expect(page.locator('#plans button').first()).toContainText(/ in [A-Z].*\. /, { timeout: 30_000 });
+  await page.click('#report-close');
+
   await page.selectOption('#disaster', 'fire');
   await page.evaluate(() => (window as unknown as Debug).city.skip(6));
   await expect(page.locator('#alert')).toBeVisible({ timeout: 30_000 });

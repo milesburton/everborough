@@ -20,6 +20,7 @@ export interface Model {
   readonly material: Material;
   readonly width: number;
   readonly depth: number;
+  readonly height: number;
   /** How many colour schemes the model has, including the original. */
   readonly skins: number;
 }
@@ -69,6 +70,7 @@ const toModel = (mesh: Mesh, material: Material, skins: number): Model => {
     material,
     width: box ? box.max.x - box.min.x : 1,
     depth: box ? box.max.z - box.min.z : 1,
+    height: box ? box.max.y : 1,
     skins,
   };
 };

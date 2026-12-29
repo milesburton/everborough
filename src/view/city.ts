@@ -147,6 +147,17 @@ const plantForest = (seed: number): readonly Tree[] => {
 };
 
 /** Draws the city's lots, roads and woods. It only reads the state it is given. */
+/** How tall a lot's building stands, so the pointer can find it. */
+export const heightOf = (models: Models, lot: Lot): number =>
+  Math.max(
+    0.1,
+    ...partsFor(models, lot)
+      .filter((p) => p.structure)
+      .map(
+        (p) => (models.get(p.model)?.height ?? 0) * p.scale * (lot.status === 'building' ? lot.progress : 1),
+      ),
+  );
+
 export const createCityView = (models: Models, terrain: Terrain, ground: ReturnType<typeof createGround>) => {
   const group = new Group();
   const layers = {

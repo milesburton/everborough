@@ -1,9 +1,10 @@
 import { GRID } from '../config.ts';
-import { applyCommand, withNews } from './commands.ts';
+import { applyCommand, withItem, withNews } from './commands.ts';
 import { stepDisaster } from './disasters.ts';
 import { census, dailyBalance, demandFor } from './economy.ts';
 import { growLot } from './growth.ts';
 import { mayorCommands } from './mayor.ts';
+import { districtAt, districtName, reasonText } from './needs.ts';
 import { type Block, createPlan, type Plan } from './plan.ts';
 import { SERVICE_NAMES, stepUnits } from './response.ts';
 import { createTerrain, type Terrain } from './terrain.ts';
@@ -57,8 +58,14 @@ export const createTown = (seed: number, { terrain, plan }: World): CityState =>
       type: 'zone',
       zone: b === 0 ? 'commercial' : 'residential',
       sites: block.sites.slice(0, b === 0 ? 3 : 8),
+      why: { kind: 'founding' },
     },
-    { type: 'zone', zone: b === 0 ? 'residential' : 'park', sites: block.sites.slice(b === 0 ? 3 : 8) },
+    {
+      type: 'zone',
+      zone: b === 0 ? 'residential' : 'park',
+      sites: block.sites.slice(b === 0 ? 3 : 8),
+      why: { kind: 'founding' },
+    },
   ]);
   const built = commands.reduce((city, command) => applyCommand(city, terrain, command), empty);
   const lots = built.lots.map((lot): Lot => ({ ...lot, status: 'active', level: 1, progress: 1 }));
@@ -153,12 +160,71 @@ const count = (tally: Tally, before: CityState, after: CityState): Tally => {
   };
 };
 
+const PROJECTS = {
+  residential: 'New homes',
+  commercial: 'New shops',
+  industrial: 'New industry',
+  park: 'A new park',
+};
+
+/** Reports what the mayor just did, where, and why. */
+const announce = (before: CityState, after: CityState, orders: readonly Command[]): CityState => {
+  const order = orders.find(
+    (command) =>
+      'why' in command && command.why !== undefined && command.why.kind !== 'park' && !isCornerShop(command),
+  );
+  if (!order || !('why' in order) || !order.why || after === before) return after;
+  const why = reasonText(after.seed, order.why);
+  const report = (what: string, x: number, z: number): CityState =>
+    withItem(after, {
+      text: `${what} in ${districtName(after.seed, districtAt(x, z))}. ${why}.`,
+      x,
+      z,
+      plan: true,
+    });
+  switch (order.type) {
+    case 'buildRoad': {
+      const cell = order.cells[Math.floor(order.cells.length / 2)] ?? 0;
+      return after.roads === before.roads
+        ? after
+        : report('A new bridge', cell % GRID, Math.floor(cell / GRID));
+    }
+    case 'zone': {
+      const [site] = order.sites;
+      const zone = order.zone === 'service' ? 'park' : order.zone;
+      return site && after.lots !== before.lots ? report(PROJECTS[zone], site.x + 1, site.z + 1) : after;
+    }
+    case 'rezone': {
+      const lot = after.lots.find((candidate) => candidate.id === order.lots[0]);
+      return lot && after.lots !== before.lots
+        ? report('Shops and offices are replacing small homes', lot.x + 1, lot.z + 1)
+        : after;
+    }
+    case 'buildService': {
+      const lot = after.lots.find((candidate) => candidate.id === order.lot);
+      return lot?.service ? report(SERVICE_NAMES[order.service], lot.x + 1, lot.z + 1) : after;
+    }
+    default:
+      return after;
+  }
+};
+
+/** Shops mixed into a new street of homes are not news in themselves. */
+const isCornerShop = (command: Command): boolean =>
+  command.type === 'zone' &&
+  command.why?.kind === 'shops' &&
+  command.why.people === undefined &&
+  command.sites.length < 4;
+
 /** Advances the city by one day. Pure: the same state and commands always give the same result. */
 export const tick = (state: CityState, world: World, commands: readonly Command[] = []): CityState => {
   const today = { ...state, day: state.day + 1 };
-  const planned = [...commands, ...mayorCommands(today, world.terrain, world.plan)].reduce(
-    (city, command) => applyCommand(city, world.terrain, command),
-    today,
+  const orders = mayorCommands(today, world.terrain, world.plan);
+  const asked = commands.reduce((city, command) => applyCommand(city, world.terrain, command), today);
+  const planned = announce(
+    asked,
+    orders.reduce((city, command) => applyCommand(city, world.terrain, command), asked),
+    orders,
   );
   const troubled = stepDisaster({ ...planned, weather: stepWeather(planned) });
   const ready = { ...troubled, units: stepUnits(troubled) };

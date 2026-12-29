@@ -20,8 +20,16 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 900 },
   test: {
     include: ['test/**/*.test.ts'],
+    // Some tests live through years of city history, which is slow when measuring coverage.
+    testTimeout: 60_000,
     coverage: {
-      include: ['src/sim/**', 'src/storage.ts', 'src/view/roads.ts', 'src/view/catalog.ts'],
+      include: [
+        'src/sim/**',
+        'src/storage.ts',
+        'src/ui/describe.ts',
+        'src/view/roads.ts',
+        'src/view/catalog.ts',
+      ],
       thresholds: { lines: 85, functions: 85 },
     },
   },

@@ -10,6 +10,7 @@ description: What is done and what could come next.
 3. Weather, with damage and rebuilding
 4. Disasters, emergency services, and several saved cities
 5. Player tools, and a town centre start
+6. Building details, named districts with their own needs, and reasons for growth
 
 ## Next
 
@@ -25,7 +26,7 @@ The city will modernise, build a spaceport and leave Earth, and nature will take
 ## Later
 
 - Power and water
-- A real job for the police, such as closing roads
+- Crime, so the police have more to do
 - Curved roads and more varied street plans
 - Sound
 - Simpler models for distant buildings, for phones

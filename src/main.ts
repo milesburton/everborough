@@ -2,9 +2,11 @@ import './style.css';
 import { GRID } from './config.ts';
 import { advance, createCity, createTown, createWorld, tick } from './sim/city.ts';
 import { applyCommand } from './sim/commands.ts';
+import { needsOf, needText, surveyDistricts } from './sim/needs.ts';
 import type { CityState, Command } from './sim/types.ts';
 import { createSaves, MAX_CITIES } from './storage.ts';
 import { createBuilder } from './ui/builder.ts';
+import { describeLot } from './ui/describe.ts';
 import { createHud, type Start } from './ui/hud.ts';
 import { createToolbar } from './ui/toolbar.ts';
 import { createView } from './view/scene.ts';
@@ -142,11 +144,39 @@ const start = async (): Promise<void> => {
   canvas.addEventListener('pointerup', ({ clientX, clientY, button }) => {
     if (button !== 0 || builder?.current() || Math.hypot(clientX - pressed.x, clientY - pressed.y) > 5)
       return;
-    const spot = scene.pick(clientX, clientY);
-    selected = state.lots.find(
-      (lot) => spot && spot.x >= lot.x && spot.x < lot.x + 2 && spot.z >= lot.z && spot.z < lot.z + 2,
-    )?.id;
+    const lot = scene.pickLot(clientX, clientY, state.lots);
+    // Tapping the same building again closes its card.
+    selected = lot && lot.id !== selected ? lot.id : undefined;
   });
+  let pointer: { readonly x: number; readonly y: number } | undefined;
+  canvas.addEventListener('pointermove', ({ clientX, clientY, pointerType, buttons }) => {
+    pointer = pointerType === 'mouse' && buttons === 0 ? { x: clientX, y: clientY } : undefined;
+  });
+  canvas.addEventListener('pointerleave', () => {
+    pointer = undefined;
+  });
+
+  /** Shows the building under the mouse, or the one last clicked. */
+  const inspect = (): void => {
+    if (builder?.current()) {
+      hud.showLot(undefined);
+      return;
+    }
+    const hovered = pointer && scene.pickLot(pointer.x, pointer.y, state.lots);
+    const lot = hovered ?? state.lots.find((candidate) => candidate.id === selected);
+    hud.showLot(lot && describeLot(state, lot), hovered ? pointer : undefined);
+  };
+  const reportNeeds = (): void => {
+    const needs = needsOf(surveyDistricts(state)).slice(0, 5);
+    hud.updateReport(
+      needs.map((need) => ({ text: needText(state.seed, need), x: need.x, z: need.z })),
+      state.news
+        .filter((item) => item.plan)
+        .slice(0, 6)
+        .map((item) => ({ text: item.text, x: item.x ?? GRID / 2, z: item.z ?? GRID / 2 })),
+    );
+  };
+
   window.addEventListener('keydown', (event) => {
     const field = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
     if (field || document.querySelector('dialog[open]')) return;
@@ -167,6 +197,7 @@ const start = async (): Promise<void> => {
 
   let last = performance.now();
   let owed = 0;
+  let inspected = 0;
   const frame = (now: number): void => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -175,7 +206,12 @@ const start = async (): Promise<void> => {
     if (speed > 0) hour = (hour + (dt * 24) / DAY_NIGHT_SECONDS) % 24;
     scene.render(state, alwaysDay ? 11 : hour, dt, speed > 0, owed);
     hud.update(state, alwaysDay ? 11 : hour);
-    hud.showLot(state.lots.find((lot) => lot.id === selected));
+    // Working out stats for every frame would be wasteful, and nobody reads that fast.
+    if (now - inspected > 120) {
+      inspected = now;
+      inspect();
+      if (hud.isReportOpen()) reportNeeds();
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

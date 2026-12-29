@@ -111,16 +111,6 @@ dd {
 .i {
   --c: var(--works);
 }
-#lot:not([hidden]) {
-  top: 12px;
-  right: 12px;
-  display: grid;
-  min-width: 190px;
-}
-#lot span {
-  color: var(--muted);
-  font-size: 0.88rem;
-}
 .controls fieldset {
   display: flex;
   gap: 4px;
@@ -217,6 +207,86 @@ footer a {
 }
 #cities {
   max-width: 210px;
+}
+#lot {
+  background: rgb(255 255 255 / 0.97);
+  top: 12px;
+  right: 12px;
+  width: 270px;
+  z-index: 3;
+  font-size: 0.86rem;
+}
+#lot.floating {
+  top: 0;
+  left: 0;
+  right: auto;
+  pointer-events: none;
+}
+#lot-title {
+  display: block;
+  font-size: 1rem;
+}
+#lot-place {
+  color: var(--muted);
+}
+#lot dl {
+  margin-top: 6px;
+}
+#lot dl div {
+  gap: 12px;
+}
+#lot dt {
+  white-space: nowrap;
+}
+#lot dd {
+  text-align: right;
+}
+dd.good {
+  color: #2f7a2b;
+}
+dd.bad {
+  color: #a3271b;
+}
+#lot-why {
+  margin: 8px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+#report {
+  top: 12px;
+  right: 12px;
+  width: 330px;
+  max-height: calc(100% - 230px);
+  overflow-y: auto;
+  z-index: 2;
+}
+#report h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+#report h3 {
+  margin: 12px 0 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+#report ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  font-size: 0.85rem;
+}
+#report li button {
+  width: 100%;
+  padding: 6px 9px;
+  text-align: left;
+  font-size: inherit;
+}
+#report-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 .dock {
   position: absolute;
@@ -376,7 +446,7 @@ dialog button b {
   #balance {
     display: none;
   }
-  .dock:has(#build:not([hidden])) .controls > :is(select, label, #new-city) {
+  .dock:has(#build:not([hidden])) .controls > :is(select, label, #new-city, #report-toggle) {
     display: none;
   }
   .stats {
@@ -386,9 +456,15 @@ dialog button b {
   .stats p {
     font-size: 0.75rem;
   }
-  #lot:not([hidden]) {
-    min-width: 0;
-    width: calc(100% - 226px);
+  #lot,
+  #report {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  #report {
+    max-height: 55%;
+    z-index: 4;
   }
   .controls {
     gap: 7px;

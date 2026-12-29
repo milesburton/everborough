@@ -1,6 +1,7 @@
 import { catchesFire, dampness, harmTo, ignite } from './disasters.ts';
-import { CAPACITY, landValue, MAX_LEVEL, valueNeeded } from './economy.ts';
+import { CAPACITY, MAX_LEVEL, valueNeeded } from './economy.ts';
 import { hasRoad } from './lots.ts';
+import { appeal } from './needs.ts';
 import { clamp, hash } from './random.ts';
 import { crewsAt } from './response.ts';
 import type { Cause, CityState, Lot } from './types.ts';
@@ -12,8 +13,8 @@ const DATED_DAYS = 900;
 /** Rubble is cleared by hand this slowly when no diggers come. */
 const CLEARING_DAYS = 160;
 
-const startBuilding = (lot: Lot, level: number, state: CityState): Lot => {
-  const { cause: _, heat: __, damage: ___, trapped: ____, ...rest } = lot;
+const startBuilding = (lot: Lot, level: number, state: CityState, work?: Lot['work']): Lot => {
+  const { cause: _, heat: __, damage: ___, trapped: ____, work: _____, ...rest } = lot;
   return {
     ...rest,
     level,
@@ -21,6 +22,7 @@ const startBuilding = (lot: Lot, level: number, state: CityState): Lot => {
     progress: 0,
     since: state.day,
     variant: hash(state.seed, state.day, lot.id, 401),
+    ...(work ? { work } : {}),
   };
 };
 
@@ -49,7 +51,9 @@ const clear = (state: CityState, lot: Lot): Lot => {
   const trapped = Math.max(0, (lot.trapped ?? 0) - Math.ceil(rescuers * (1 + (lot.trapped ?? 0) * 0.12)));
   const diggers = crewsAt(state.units, lot, 'digger');
   const progress = lot.progress + 1 / CLEARING_DAYS + (trapped === 0 ? diggers * 0.13 : 0);
-  return progress >= 1 ? startBuilding(lot, Math.max(1, lot.level), state) : { ...lot, trapped, progress };
+  return progress >= 1
+    ? startBuilding(lot, Math.max(1, lot.level), state, 'rebuilt')
+    : { ...lot, trapped, progress };
 };
 
 /** Moves one lot on by a day: building, upgrading, burning, being wrecked or being cleared. */
@@ -85,7 +89,7 @@ export const growLot = (
       const next = lot.level + 1;
       const settled = state.day - lot.since > SETTLED_DAYS;
       const dated = state.day - lot.since > DATED_DAYS && lot.zone !== 'park' && lot.zone !== 'service';
-      if (dated && roll > 0.9994) return startBuilding(lot, lot.level, state);
+      if (dated && roll > 0.9994) return startBuilding(lot, lot.level, state, 'renewed');
       if (
         !settled ||
         next > MAX_LEVEL[lot.zone] ||
@@ -93,8 +97,8 @@ export const growLot = (
         !hasRoad(roads, lot)
       )
         return lot;
-      return landValue(state.seed, lot, state.lots, state.population) >= valueNeeded(lot.zone, next)
-        ? startBuilding(lot, next, state)
+      return appeal(state, lot) >= valueNeeded(lot.zone, next)
+        ? startBuilding(lot, next, state, 'upgraded')
         : lot;
     }
   }

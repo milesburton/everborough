@@ -27,9 +27,20 @@
         </div>
       </section>
 
-      <section class="panel" id="lot" aria-live="polite" hidden>
+      <section class="panel" id="lot" aria-label="Building" hidden>
         <strong id="lot-title"></strong>
-        <span id="lot-detail"></span>
+        <span id="lot-place"></span>
+        <dl id="lot-rows"></dl>
+        <p id="lot-why"></p>
+      </section>
+
+      <section class="panel" id="report" aria-labelledby="report-title" hidden>
+        <h2 id="report-title">City report</h2>
+        <button type="button" id="report-close" aria-label="Close the city report">×</button>
+        <h3>What people need</h3>
+        <ul id="needs"></ul>
+        <h3>Why the city is growing</h3>
+        <ul id="plans"></ul>
       </section>
 
       <div class="dock">
@@ -48,6 +59,7 @@
       </section>
       <section class="panel controls" aria-label="Controls">
         <button type="button" id="build-toggle" aria-expanded="false" aria-controls="build">Build</button>
+        <button type="button" id="report-toggle" aria-expanded="false" aria-controls="report">City report</button>
         <fieldset id="speeds" aria-label="Speed"></fieldset>
         <fieldset aria-label="Zoom">
           <button type="button" id="zoom-in" aria-label="Zoom in">+</button>

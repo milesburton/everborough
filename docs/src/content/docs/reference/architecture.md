@@ -27,6 +27,11 @@ emergency vehicles and recent news. The terrain and street
 plan are worked out from the seed, so they are not saved. A save is the state as text, plus
 what you were looking at: see [Saves](/reference/saves/).
 
+## Needs and reasons
+
+`src/sim/needs.ts` surveys the districts and turns needs and reasons into words. The mayor, the city report and the hover
+card all use it, so they always agree. `src/ui/describe.ts` builds the hover card.
+
 ## Building tools
 
 `src/sim/tools.ts` turns a drag into a proposal: a command, the cells to highlight, the cost and any problem. It is pure,

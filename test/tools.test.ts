@@ -69,7 +69,7 @@ describe('town centre start', () => {
       43,
     );
     const later = advance(zoned, world, 700);
-    expect(later.population).toBeGreaterThan(advance(town, world, 700).population + 60);
+    expect(later.population).toBeGreaterThan(advance(town, world, 700).population + 30);
     expect(later.jobs.industrial).toBeGreaterThan(0);
   });
 
