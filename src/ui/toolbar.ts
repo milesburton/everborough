@@ -1,4 +1,5 @@
 import { COST } from '../sim/economy.ts';
+import { isUnlocked, UNLOCKS } from '../sim/goals.ts';
 import type { Tool } from '../sim/tools.ts';
 
 interface Entry {
@@ -91,7 +92,7 @@ export const createToolbar = (panel: HTMLElement, choose: (tool: Tool | undefine
     button.append(icon, label, price);
     button.addEventListener('click', () => choose(entry.tool));
     panel.append(button);
-    return { entry, button };
+    return { entry, button, price };
   });
   /** The tool for a number-row key, or undefined if the key is not a shortcut. */
   const forKey = (key: string): { readonly tool: Tool | undefined } | undefined => {
@@ -103,5 +104,20 @@ export const createToolbar = (panel: HTMLElement, choose: (tool: Tool | undefine
       button.setAttribute('aria-pressed', String(same(entry.tool, tool)));
     return ENTRIES.find((entry) => same(entry.tool, tool))?.help ?? '';
   };
-  return { forKey, show };
+  /** Shows which services the town is still too small for. */
+  const setPeak = (peak: number): void => {
+    for (const { entry, button, price } of buttons) {
+      if (entry.tool?.kind !== 'service') continue;
+      const locked = !isUnlocked({ peak }, entry.tool.service);
+      if (button.disabled === locked) continue;
+      button.disabled = locked;
+      price.textContent = locked
+        ? `at ${UNLOCKS[entry.tool.service].toLocaleString('en-GB')}`
+        : `£${entry.price}`;
+      button.title = locked
+        ? `Available once ${UNLOCKS[entry.tool.service].toLocaleString('en-GB')} people live here`
+        : `${entry.help} (key ${KEYS[ENTRIES.indexOf(entry)]})`;
+    }
+  };
+  return { forKey, show, setPeak };
 };

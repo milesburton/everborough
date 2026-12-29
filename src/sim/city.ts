@@ -1,7 +1,8 @@
 import { GRID } from '../config.ts';
 import { applyCommand, withItem, withNews } from './commands.ts';
-import { stepDisaster } from './disasters.ts';
+import { shaking, stepDisaster } from './disasters.ts';
 import { census, dailyBalance, demandFor } from './economy.ts';
+import { goalsReached } from './goals.ts';
 import { growLot } from './growth.ts';
 import { mayorCommands } from './mayor.ts';
 import { districtAt, districtName, reasonText } from './needs.ts';
@@ -10,6 +11,7 @@ import { SERVICE_NAMES, stepUnits } from './response.ts';
 import { createTerrain, type Terrain } from './terrain.ts';
 import type { CityState, Command, Lot, Tally } from './types.ts';
 import { stepWeather } from './weather.ts';
+import { regrow } from './wildfire.ts';
 
 /** Fixed facts about the map. They follow from the seed, so they are never saved. */
 export interface World {
@@ -36,6 +38,10 @@ export const createCity = (seed: number): CityState => ({
   weather: { kind: 'clear', since: 0, until: 120, river: 0, snow: 0 },
   disasters: true,
   units: [],
+  blazes: [],
+  scorched: [],
+  goals: [],
+  peak: 0,
   tally: { rescued: 0, saved: 0, lost: 0, rebuilt: 0 },
   news: [],
 });
@@ -71,7 +77,15 @@ export const createTown = (seed: number, { terrain, plan }: World): CityState =>
   const lots = built.lots.map((lot): Lot => ({ ...lot, status: 'active', level: 1, progress: 1 }));
   const { population, jobs } = census(lots);
   return withNews(
-    { ...built, lots, population, jobs, demand: demandFor(population, jobs), funds: TOWN_FUNDS },
+    {
+      ...built,
+      lots,
+      population,
+      jobs,
+      peak: population,
+      demand: demandFor(population, jobs),
+      funds: TOWN_FUNDS,
+    },
     'You are the new mayor. Draw a road, then zone land beside it.',
   );
 };
@@ -100,10 +114,12 @@ const CAUSE_NEWS = {
   meteor: 'The meteor has landed. Emergency crews are on their way.',
   saucer: 'The saucer has destroyed a building.',
   fire: 'Fire has destroyed a building.',
+  wildfire: 'The wildfire has destroyed a building.',
 } as const;
 
 const DISASTER_NEWS = {
   fire: 'A major fire has broken out.',
+  wildfire: 'A wildfire is burning in the woods, and the wind is blowing it towards town.',
   earthquake: 'An earthquake is shaking the borough!',
   meteor: 'A meteor is heading for the borough!',
   saucer: 'An alien saucer has been sighted. The air force is on its way.',
@@ -140,7 +156,17 @@ const headlines = (before: CityState, after: CityState): readonly string[] => {
       ? [after.weather.strike ? 'Lightning has set a building on fire.' : 'A building is on fire.']
       : []),
     ...causes.map((cause) => CAUSE_NEWS[cause]),
-    ...(started ? [DISASTER_NEWS[started]] : []),
+    ...(started === 'earthquake'
+      ? [`A magnitude ${after.disaster?.magnitude} earthquake is shaking the borough!`]
+      : started
+        ? [DISASTER_NEWS[started]]
+        : []),
+    ...(before.disaster?.kind === 'earthquake' &&
+    shaking(after.day - before.disaster.since) > 0 &&
+    shaking(after.day - before.disaster.since - 1) === 0 &&
+    !started
+      ? ['An aftershock is shaking the borough.']
+      : []),
   ];
 };
 
@@ -226,7 +252,7 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     orders.reduce((city, command) => applyCommand(city, world.terrain, command), asked),
     orders,
   );
-  const troubled = stepDisaster({ ...planned, weather: stepWeather(planned) });
+  const troubled = stepDisaster({ ...planned, scorched: regrow(planned), weather: stepWeather(planned) });
   const ready = { ...troubled, units: stepUnits(troubled) };
   const burning = ready.lots.filter((lot) => lot.status === 'burning');
   const roads = new Set(ready.roads);
@@ -237,6 +263,7 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     lots,
     population,
     jobs,
+    peak: Math.max(ready.peak, population),
     demand: demandFor(population, jobs),
     funds: ready.funds + dailyBalance({ ...ready, lots, population, jobs }),
   };
@@ -251,7 +278,19 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
         ]
       : []),
   ];
-  return news.reduce(withNews, { ...next, tally: count(next.tally, ready, next) });
+  const extinguished = state.disaster?.kind === 'wildfire' && !next.disaster ? ['The wildfire is out.'] : [];
+  const reported = [...news, ...extinguished].reduce(withNews, {
+    ...next,
+    tally: count(next.tally, ready, next),
+  });
+  return goalsReached(reported).reduce(
+    (city, goal) =>
+      withNews(
+        { ...city, goals: [...city.goals, goal.id], funds: city.funds + goal.reward },
+        `Goal reached. ${goal.title}. Reward: £${goal.reward.toLocaleString('en-GB')}.`,
+      ),
+    reported,
+  );
 };
 
 export const advance = (state: CityState, world: World, days: number): CityState =>

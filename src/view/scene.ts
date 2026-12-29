@@ -15,6 +15,7 @@ import { loadModels } from './assets.ts';
 import { createCamera } from './camera.ts';
 import { createCityView, heightOf } from './city.ts';
 import { createEffects } from './effects.ts';
+import { createFaultView } from './fault.ts';
 import { createGround } from './ground.ts';
 import { createAtmosphere } from './materials.ts';
 import { createOverlay } from './overlay.ts';
@@ -48,7 +49,16 @@ export const createView = async (
   const sky = createSky(scene, atmosphere);
   const view = createCamera(canvas);
   const overlay = createOverlay();
-  scene.add(ground.group, city.group, traffic.group, effects.group, response.group, overlay.group);
+  const faults = createFaultView(world.terrain.seed);
+  scene.add(
+    ground.group,
+    city.group,
+    traffic.group,
+    effects.group,
+    response.group,
+    faults.group,
+    overlay.group,
+  );
 
   const resize = (): void => {
     const { clientWidth, clientHeight } = canvas;
@@ -83,7 +93,10 @@ export const createView = async (
     const flash = effects.update(state, dt, { distance, pixels });
     const shaking = response.update(state, dt, ahead, pixels, calm.matches);
     const shake = calm.matches ? 0 : shaking;
-    sky.update(hour, state.weather, view.controls.target, distance, dt, calm.matches ? 0 : flash);
+    atmosphere.uShake.value = shake;
+    faults.update(state, ahead);
+    const smoke = Math.min(1, state.blazes.length / 20);
+    sky.update(hour, state.weather, view.controls.target, distance, dt, calm.matches ? 0 : flash, smoke);
     // The shake moves only this frame, so it never drifts the camera.
     const still = view.camera.position.clone();
     const wobble = shake * Math.min(0.5, distance * 0.012);

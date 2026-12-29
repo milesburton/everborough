@@ -9,10 +9,10 @@ import {
   type Texture,
   Vector3,
 } from 'three';
-import { METEOR_FALL } from '../sim/disasters.ts';
+import { FAULT_REACH, METEOR_FALL, shaking } from '../sim/disasters.ts';
 import { hash } from '../sim/random.ts';
-import { drive, FLEETS, flies, SPEED } from '../sim/response.ts';
-import type { Terrain } from '../sim/terrain.ts';
+import { drive, FLEETS, flies, SPEED, targetSpot } from '../sim/response.ts';
+import { heightAt, type Terrain } from '../sim/terrain.ts';
 import type { CityState, Lot, Unit, UnitKind } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
 import { BRIDGE_RISE, onLot, turnFor } from './city.ts';
@@ -47,6 +47,7 @@ interface Stream {
 
 const WATER: Triple = [0.72, 0.88, 1];
 const TRACER: Triple = [1, 0.85, 0.35];
+const DUST: Triple = [0.62, 0.52, 0.4];
 const FIREBALL: Triple = [1, 0.48, 0.12];
 const PER_STREAM = 18;
 const MAX_STREAMS = 60;
@@ -189,13 +190,11 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
 
   const airPose = (state: CityState, unit: Unit, dt: number): Pose => {
     const jet = unit.kind === 'jet';
-    const target = state.lots.find((lot) => lot.id === unit.target);
+    const target = targetSpot(state, unit.target);
     const time = atmosphere.uTime.value;
     const angle = time * 1.7 + unit.id * 2.4;
     const working = unit.mode === 'working';
-    const centre = jet
-      ? { x: saucer.x, z: saucer.z }
-      : { x: (target?.x ?? unit.x - 1) + 1, z: (target?.z ?? unit.z - 1) + 1 };
+    const centre = jet ? { x: saucer.x, z: saucer.z } : (target ?? unit);
     const reach = jet ? 5 : 0.7;
     const goal = working
       ? {
@@ -284,12 +283,29 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
         });
     }
 
+    // Dust rises along the fault while it moves.
+    const force = disaster?.kind === 'earthquake' ? shaking(age) : 0;
+    if (disaster && force > 0.12)
+      for (let i = 0; i < 26; i += 1) {
+        const along = (i / 25 - 0.5) * 2 * FAULT_REACH * 0.9;
+        const x = disaster.x + Math.cos(disaster.heading) * along;
+        const z = disaster.z + Math.sin(disaster.heading) * along;
+        const ground = heightAt(state.seed, x, z);
+        flows.push({
+          from: [x, ground + 0.1, z],
+          to: [x + 0.8, ground + 1.6 + force * 2.4, z + 0.5],
+          colour: DUST,
+          arc: 0.3,
+          size: 0.9 + force * 0.8,
+        });
+      }
+
     const seen = new Set<number>();
     for (const unit of state.units) {
       seen.add(unit.id);
       const pose = flies(unit.kind) ? airPose(state, unit, dt) : groundPose(unit, ahead);
       poses.set(unit.id, pose);
-      const target = state.lots.find((lot) => lot.id === unit.target);
+      const target = unit.mode === 'working' ? targetSpot(state, unit.target) : undefined;
       const scale = unit.kind === 'jet' ? 1.1 : unit.kind === 'helicopter' ? 1 : GROUND_SCALE;
       placements.push({ model: MODELS[unit.kind], ...pose, scale });
       if (unit.kind === 'helicopter')
@@ -300,7 +316,7 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
       if (unit.kind === 'engine' && target)
         flows.push({
           from: [pose.x, 0.25, pose.z],
-          to: [target.x + 1, 0.9, target.z + 1],
+          to: [target.x, 0.9, target.z],
           colour: WATER,
           arc: 1.1,
           size: 0.16,
@@ -308,10 +324,10 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
       if (unit.kind === 'helicopter' && target)
         flows.push({
           from: [pose.x, pose.y - 0.2, pose.z],
-          to: [target.x + 1, 0.4, target.z + 1],
+          to: [target.x, heightAt(state.seed, target.x, target.z) + 0.4, target.z],
           colour: WATER,
           arc: 0,
-          size: 0.5,
+          size: unit.target < 0 ? 0.9 : 0.5,
         });
       if (unit.kind === 'jet' && hash(unit.id, Math.floor(time * 2)) < 0.5)
         flows.push({
@@ -328,7 +344,7 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
     streams.update(flows);
     beacons.update(lights);
 
-    if (disaster?.kind === 'earthquake') return Math.min(1, age, Math.max(0, disaster.until - day)) * 0.8;
+    if (disaster?.kind === 'earthquake') return shaking(age);
     return disaster?.kind === 'meteor' && age >= METEOR_FALL ? Math.max(0, 1 - (age - METEOR_FALL) / 3) : 0;
   };
   return { group, update };

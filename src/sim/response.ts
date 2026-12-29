@@ -1,4 +1,5 @@
 import { GRID } from '../config.ts';
+import { patchCentre } from './forest.ts';
 import { frontage } from './lots.ts';
 import type { CityState, Lot, Service, Unit, UnitKind } from './types.ts';
 
@@ -70,10 +71,48 @@ export const findRoute = (
 };
 
 interface Call {
+  /** What Unit.target will be. */
+  readonly target: number;
+  readonly x: number;
+  readonly z: number;
+  /** Ground crews need a lot to drive to. */
   readonly lot?: Lot;
   readonly kind: UnitKind;
   readonly count: number;
 }
+
+const callTo = (lot: Lot, kind: UnitKind, count = 1): Call => ({
+  target: lot.id,
+  ...centreOf(lot),
+  lot,
+  kind,
+  count,
+});
+
+/** Where a vehicle is heading, if its target is still there. */
+export const targetSpot = (
+  state: CityState,
+  target: number,
+): { readonly x: number; readonly z: number } | undefined => {
+  if (target < 0) return patchCentre(-target - 1);
+  if (target === SAUCER) return state.disaster;
+  const lot = state.lots.find((candidate) => candidate.id === target);
+  return lot && centreOf(lot);
+};
+
+/** Helicopters tackle the burning woods closest to buildings. */
+const wildfireCalls = ({ blazes, lots }: CityState): readonly Call[] => {
+  const homes = lots.filter((lot) => lot.status === 'active' && lot.zone !== 'park');
+  return blazes
+    .filter(({ fuel }) => fuel > 0.25)
+    .map(({ patch }) => {
+      const at = patchCentre(patch);
+      const gap = homes.reduce((least, lot) => Math.min(least, Math.hypot(lot.x - at.x, lot.z - at.z)), 99);
+      return { target: -patch - 1, ...at, kind: 'helicopter' as const, count: 1, gap };
+    })
+    .toSorted((a, b) => a.gap - b.gap)
+    .slice(0, 6);
+};
 
 /** The jets are scrambled once the saucer is over the borough. */
 const saucerNear = ({ disaster }: CityState): boolean =>
@@ -83,24 +122,28 @@ const saucerNear = ({ disaster }: CityState): boolean =>
 export const callsFor = (state: CityState): readonly Call[] => {
   const fires = state.lots.filter((lot) => lot.status === 'burning');
   const ruins = state.lots.filter((lot) => lot.status === 'ruined');
+  const buried = ruins.filter((lot) => (lot.trapped ?? 0) > 0);
+  const { disaster } = state;
   return [
-    ...(saucerNear(state) ? [{ kind: 'jet', count: 2 } as const] : []),
-    ...fires.map((lot): Call => ({ lot, kind: 'engine', count: (lot.heat ?? 0) > 0.5 ? 2 : 1 })),
-    ...fires
-      .filter((lot) => (lot.heat ?? 0) > 0.6)
-      .map((lot): Call => ({ lot, kind: 'helicopter', count: 1 })),
-    ...ruins
-      .filter((lot) => (lot.trapped ?? 0) > 0)
-      .map((lot): Call => ({ lot, kind: 'ambulance', count: 1 })),
-    ...ruins.map((lot): Call => ({ lot, kind: 'digger', count: 1 })),
-    ...ruins.filter((lot) => (lot.trapped ?? 0) > 0).map((lot): Call => ({ lot, kind: 'truck', count: 1 })),
-    ...[...fires, ...ruins].map((lot): Call => ({ lot, kind: 'police', count: 1 })),
+    ...(disaster && saucerNear(state)
+      ? [{ target: SAUCER, x: disaster.x, z: disaster.z, kind: 'jet', count: 2 } as const]
+      : []),
+    ...fires.map((lot) => callTo(lot, 'engine', (lot.heat ?? 0) > 0.5 ? 2 : 1)),
+    ...fires.filter((lot) => (lot.heat ?? 0) > 0.6).map((lot) => callTo(lot, 'helicopter')),
+    ...wildfireCalls(state),
+    ...buried.map((lot) => callTo(lot, 'ambulance')),
+    ...ruins.map((lot) => callTo(lot, 'digger')),
+    ...buried.map((lot) => callTo(lot, 'truck')),
+    ...[...fires, ...ruins].map((lot) => callTo(lot, 'police')),
   ];
 };
 
-/** Aircraft come from elsewhere until the borough has its own air base. */
-const outsideHelp = (state: CityState, kind: UnitKind): number =>
-  state.lots.some((lot) => lot.service === 'airbase' && lot.status === 'active') ? 0 : kind === 'jet' ? 2 : 1;
+/** Aircraft come from elsewhere until the borough has its own air base, and for any wildfire. */
+const outsideHelp = (state: CityState, kind: UnitKind): number => {
+  const hasBase = state.lots.some((lot) => lot.service === 'airbase' && lot.status === 'active');
+  if (kind === 'helicopter' && state.blazes.length > 0) return 2;
+  return hasBase ? 0 : kind === 'jet' ? 2 : 1;
+};
 
 const MAX_ORDERS = 6;
 
@@ -110,12 +153,11 @@ const dispatch = (state: CityState): readonly Unit[] => {
   if (calls.length === 0) return state.units;
   const roads = new Set(state.roads);
   const stations = state.lots.filter((lot) => lot.service && lot.status === 'active');
-  const send = (units: readonly Unit[], { lot, kind, count }: Call): readonly Unit[] => {
-    const target = lot?.id ?? SAUCER;
+  const send = (units: readonly Unit[], { target, x, z, lot, kind, count }: Call): readonly Unit[] => {
+    const goal = { x, z };
     const sent = units.filter((u) => u.kind === kind && u.target === target && u.mode !== 'back').length;
     const orders = units.length - state.units.length;
     if (sent >= count || orders >= MAX_ORDERS) return units;
-    const goal = lot ? centreOf(lot) : { x: state.disaster?.x ?? 0, z: state.disaster?.z ?? 0 };
     const out = (home: number) => units.filter((u) => u.home === home && u.kind === kind).length;
     const ready = stations
       .filter((s) => out(s.id) < (FLEETS[s.service as Service][kind] ?? 0))
@@ -174,8 +216,11 @@ const stillNeeded = (state: CityState, unit: Unit, lot: Lot | undefined): boolea
   switch (unit.kind) {
     case 'jet':
       return state.disaster?.kind === 'saucer';
-    case 'engine':
     case 'helicopter':
+      return unit.target < 0
+        ? state.blazes.some(({ patch }) => patch === -unit.target - 1)
+        : lot?.status === 'burning';
+    case 'engine':
       return lot?.status === 'burning';
     case 'ambulance':
     case 'truck':
@@ -210,7 +255,7 @@ const moveUnit = (
     return flies(unit.kind) || route?.length ? { ...unit, mode: 'back', route: route ?? [] } : undefined;
   }
   if (flies(unit.kind)) {
-    const goal = target ? centreOf(target) : { x: state.disaster?.x ?? 0, z: state.disaster?.z ?? 0 };
+    const goal = targetSpot(state, unit.target) ?? unit;
     const moved = fly(unit, goal, speed);
     return { ...moved, mode: Math.hypot(goal.x - moved.x, goal.z - moved.z) < 3 ? 'working' : 'out' };
   }

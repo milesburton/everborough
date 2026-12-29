@@ -20,6 +20,10 @@ description: Controls for moving around, changing speed and calling up weather.
 **Homes**, **Shops** and **Industry** show what the city is short of. A full bar is strong demand. A faded
 bar means there is too much already.
 
+## Goals
+
+The panel lists what to aim for next and what it pays: see [Goals](/reference/goals/).
+
 ## Building details
 
 Hover over a building to see who lives or works there, how desirable the area is, whether work, shops and help are close

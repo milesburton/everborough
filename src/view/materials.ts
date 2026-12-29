@@ -1,4 +1,13 @@
-import { type IUniform, type MeshStandardMaterial, type Texture, Vector3 } from 'three';
+import {
+  DataTexture,
+  type IUniform,
+  LinearFilter,
+  type MeshStandardMaterial,
+  RGFormat,
+  type Texture,
+  Vector3,
+} from 'three';
+import { MARGIN, PATCH, PATCHES_ACROSS } from '../sim/forest.ts';
 
 /** Values shared by every material, so weather and time of day touch the whole scene at once. */
 export interface Atmosphere {
@@ -9,7 +18,24 @@ export interface Atmosphere {
   readonly uWet: IUniform<number>;
   readonly uRiver: IUniform<number>;
   readonly uCentre: IUniform<Vector3>;
+  /** How hard the ground is shaking. */
+  readonly uShake: IUniform<number>;
+  /** The woods: red is how scorched each patch is, green how fiercely it burns. */
+  readonly uBurn: IUniform<DataTexture>;
 }
+
+const burnMap = (): DataTexture => {
+  const map = new DataTexture(
+    new Uint8Array(PATCHES_ACROSS ** 2 * 2),
+    PATCHES_ACROSS,
+    PATCHES_ACROSS,
+    RGFormat,
+  );
+  map.magFilter = LinearFilter;
+  map.minFilter = LinearFilter;
+  map.needsUpdate = true;
+  return map;
+};
 
 export const createAtmosphere = (): Atmosphere => ({
   uTime: { value: 0 },
@@ -19,6 +45,8 @@ export const createAtmosphere = (): Atmosphere => ({
   uWet: { value: 0 },
   uRiver: { value: 0 },
   uCentre: { value: new Vector3() },
+  uShake: { value: 0 },
+  uBurn: { value: burnMap() },
 });
 
 export const NOISE = /* glsl */ `
@@ -31,7 +59,11 @@ float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 export const weathered = (
   material: MeshStandardMaterial,
   atmosphere: Atmosphere,
-  { windows = false, skins = [] }: { readonly windows?: boolean; readonly skins?: readonly Texture[] } = {},
+  {
+    windows = false,
+    skins = [],
+    scorch = false,
+  }: { readonly windows?: boolean; readonly skins?: readonly Texture[]; readonly scorch?: boolean } = {},
 ): MeshStandardMaterial => {
   material.onBeforeCompile = (shader) => {
     Object.assign(
@@ -44,11 +76,17 @@ export const weathered = (
         '#include <common>',
         `#include <common>
 varying vec3 vSpot; varying vec3 vFace;
+uniform float uTime, uShake;
 ${skins.length > 0 ? 'attribute float skin; varying float vSkin;' : ''}`,
       )
       .replace(
         '#include <project_vertex>',
-        `#include <project_vertex>
+        `#ifdef USE_INSTANCING
+          float sway = uShake * transformed.y * .05;
+          transformed.x += sin(uTime * 17. + instanceMatrix[3].x * .9) * sway;
+          transformed.z += cos(uTime * 14. + instanceMatrix[3].z * .8) * sway;
+        #endif
+        #include <project_vertex>
         mat4 place = modelMatrix;
         #ifdef USE_INSTANCING
           place = modelMatrix * instanceMatrix;
@@ -62,7 +100,8 @@ ${skins.length > 0 ? 'attribute float skin; varying float vSkin;' : ''}`,
         '#include <common>',
         `#include <common>
         varying vec3 vSpot; varying vec3 vFace;
-        uniform float uTime, uNight, uSnow, uCloud, uWet;
+        uniform float uTime, uNight, uSnow, uCloud, uWet, uShake;
+        ${scorch ? 'uniform sampler2D uBurn;' : ''}
         ${skins.length > 0 ? 'varying float vSkin;' : ''}
         ${skins.map((_, i) => `uniform sampler2D skin${i};`).join(' ')}
         float glow = 0.;
@@ -85,19 +124,28 @@ ${skins.length > 0 ? 'attribute float skin; varying float vSkin;' : ''}`,
             ? `float glass = smoothstep(.3, .5, 1. - diffuseColor.r / max(diffuseColor.b, .001)) * smoothstep(.3, .42, diffuseColor.b) * (1. - smoothstep(.3, .6, abs(up)));
         vec3 room = floor(vSpot * vec3(3.1, 2.45, 3.1) + .13);
         float lit = h21(room.xz + room.y * 7.7);
-        glow = glass * step(.5, lit) * (.45 + .55 * fract(lit * 9.));`
+        glow = glass * step(uShake * 1.3 * h21(room.xy + floor(uTime * 7.)), lit * .8) * step(.5, lit) * (.45 + .55 * fract(lit * 9.));`
             : ''
         }
         diffuseColor.rgb *= 1. - uCloud * .38 * smoothstep(.42, .68, n21(vSpot.xz * .055 + uTime * vec2(.06, .02)));
         diffuseColor.rgb *= 1. - uWet * .22;
+        ${
+          scorch
+            ? `vec2 burn = texture2D(uBurn, (vSpot.xz + ${MARGIN}.) / ${(PATCHES_ACROSS * PATCH).toFixed(1)}).rg;
+        float ash = burn.r * (.72 + .5 * n21(vSpot.xz * 1.3));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045, .038, .034), clamp(ash, 0., .92));
+        float ember = n21(vSpot.xz * 5. + uTime * .6) * .6 + n21(vSpot.xz * 13. - uTime * .9) * .4;
+        glow = burn.g * smoothstep(.5, .82, ember);`
+            : ''
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .94, 1.), uSnow * smoothstep(.5, .85, up) * (.75 + .25 * n21(vSpot.xz * 3.)));`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += glow * uNight * vec3(1., .62, .24) * .8;`,
+        totalEmissiveRadiance += ${scorch ? 'glow * vec3(1., .26, .03) * 1.5' : 'glow * uNight * vec3(1., .62, .24) * .8'};`,
       );
   };
-  material.customProgramCacheKey = () => `weathered-${windows}-${skins.length}`;
+  material.customProgramCacheKey = () => `weathered-${windows}-${skins.length}-${scorch}`;
   return material;
 };

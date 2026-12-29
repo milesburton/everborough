@@ -208,6 +208,37 @@ footer a {
 #cities {
   max-width: 210px;
 }
+#goals-panel {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+#goals-panel h2 {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+}
+#goals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 7px;
+  font-size: 0.8rem;
+}
+#goals li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 8px;
+}
+#goals small {
+  color: var(--muted);
+}
+#goals progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
 #lot {
   background: rgb(255 255 255 / 0.97);
   top: 12px;
@@ -443,6 +474,9 @@ dialog button b {
   text-align: center;
 }
 @media (max-width: 620px) {
+  #goals li:nth-child(n + 2) {
+    display: none;
+  }
   #balance {
     display: none;
   }

@@ -37,6 +37,7 @@ const NAMES: Readonly<Record<Exclude<Zone, 'service'>, readonly string[]>> = {
 };
 const CAUSES = {
   fire: 'fire',
+  wildfire: 'a wildfire',
   tornado: 'a tornado',
   flood: 'flooding',
   earthquake: 'an earthquake',

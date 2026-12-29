@@ -22,6 +22,7 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     // Some tests live through years of city history, which is slow when measuring coverage.
     testTimeout: 60_000,
+    hookTimeout: 60_000,
     coverage: {
       include: [
         'src/sim/**',

@@ -1,4 +1,4 @@
-import { catchesFire, dampness, harmTo, ignite } from './disasters.ts';
+import { catchesFire, harmTo, ignite } from './disasters.ts';
 import { CAPACITY, MAX_LEVEL, valueNeeded } from './economy.ts';
 import { hasRoad } from './lots.ts';
 import { appeal } from './needs.ts';
@@ -6,6 +6,7 @@ import { clamp, hash } from './random.ts';
 import { crewsAt } from './response.ts';
 import type { Cause, CityState, Lot } from './types.ts';
 import { damageTo } from './weather.ts';
+import { dampness } from './wildfire.ts';
 
 const SETTLED_DAYS = 120;
 /** After this long a building may be replaced by a newer one of the same size. */

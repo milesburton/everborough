@@ -1,5 +1,6 @@
 import { beginDisaster } from './disasters.ts';
 import { COST } from './economy.ts';
+import { isUnlocked, UNLOCKS } from './goals.ts';
 import { cellsOf, cellsTaken, hasRoad, isFree } from './lots.ts';
 import { hash } from './random.ts';
 import type { Terrain } from './terrain.ts';
@@ -92,6 +93,11 @@ const placeService = (state: CityState, terrain: Terrain, site: LotSite, service
   const roads = new Set(state.roads);
   if (!isFree(terrain, roads, cellsTaken(state.lots), site))
     return { problem: 'No free, flat land here', cost: COST.service };
+  if (!isUnlocked(state, service))
+    return {
+      problem: `Needs a town of ${UNLOCKS[service].toLocaleString('en-GB')} people`,
+      cost: COST.service,
+    };
   if (!hasRoad(roads, site)) return { problem: 'It must be beside a road', cost: COST.service };
   const lot = createLot(state, site, nextId(state), 'service', {
     ...station(service, state.day),

@@ -1,15 +1,26 @@
+import { GOALS, isMet } from './goals.ts';
 import type { CityState } from './types.ts';
 
 export const serialise = (state: CityState): string => JSON.stringify(state);
 
 /** Brings a save from an older version up to date. */
-const upgrade = (data: Omit<CityState, 'version'> & { readonly version: number }): CityState => ({
-  ...data,
-  version: 2,
-  disasters: data.disasters ?? true,
-  units: data.units ?? [],
-  tally: data.tally ?? { rescued: 0, saved: 0, lost: 0, rebuilt: 0 },
-});
+const upgrade = (data: Omit<CityState, 'version'> & { readonly version: number }): CityState => {
+  const city: CityState = {
+    ...data,
+    version: 2,
+    disasters: data.disasters ?? true,
+    units: data.units ?? [],
+    blazes: data.blazes ?? [],
+    scorched: data.scorched ?? [],
+    peak: data.peak ?? data.population,
+    goals: data.goals ?? [],
+    tally: data.tally ?? { rescued: 0, saved: 0, lost: 0, rebuilt: 0 },
+  };
+  // A city from before goals existed has already done these, so they are not paid for again.
+  return data.goals
+    ? city
+    : { ...city, goals: GOALS.filter((goal) => isMet(goal, city)).map(({ id }) => id) };
+};
 
 /** Reads a save. Anything unreadable or from an unknown version is ignored. */
 export const deserialise = (text: string | null): CityState | undefined => {

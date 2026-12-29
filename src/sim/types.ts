@@ -3,7 +3,7 @@ export type Service = 'fire' | 'hospital' | 'police' | 'army' | 'airbase';
 export type LotStatus = 'empty' | 'building' | 'active' | 'burning' | 'ruined';
 /** Which side of the lot meets the road. */
 export type Facing = 'north' | 'south' | 'east' | 'west';
-export type Cause = 'fire' | 'tornado' | 'flood' | 'earthquake' | 'meteor' | 'saucer';
+export type Cause = 'fire' | 'tornado' | 'flood' | 'earthquake' | 'meteor' | 'saucer' | 'wildfire';
 
 /** Why something was built, kept short because every lot carries one. */
 export interface Reason {
@@ -67,7 +67,7 @@ export interface Unit {
   readonly kind: UnitKind;
   /** The station's lot, or 0 for help from outside the borough. */
   readonly home: number;
-  /** The lot it was sent to, or 0 for the saucer. */
+  /** The lot it was sent to, 0 for the saucer, or a woodland patch as -(patch + 1). */
   readonly target: number;
   readonly mode: 'out' | 'working' | 'back';
   /** Road cells still to drive, nearest first. Empty for aircraft. */
@@ -76,7 +76,22 @@ export interface Unit {
   readonly z: number;
 }
 
-export type DisasterKind = 'fire' | 'earthquake' | 'meteor' | 'saucer';
+export type DisasterKind = 'fire' | 'wildfire' | 'earthquake' | 'meteor' | 'saucer';
+
+/** A patch of burning woodland, with the fuel it has left, 0 to 1. */
+export interface Blaze {
+  readonly patch: number;
+  readonly fuel: number;
+}
+
+/** The scar an earthquake leaves in the ground. */
+export interface Fault {
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly magnitude: number;
+  readonly day: number;
+}
 
 export interface Disaster {
   readonly kind: DisasterKind;
@@ -85,6 +100,8 @@ export interface Disaster {
   readonly x: number;
   readonly z: number;
   readonly heading: number;
+  /** Earthquakes only, on the usual scale. */
+  readonly magnitude?: number;
   /** Only the saucer has this. It leaves at 0. */
   readonly health: number;
   /** The lot under the saucer's beam today. */
@@ -151,6 +168,14 @@ export interface CityState {
   /** Whether disasters strike by themselves. */
   readonly disasters: boolean;
   readonly units: readonly Unit[];
+  readonly blazes: readonly Blaze[];
+  /** Burnt woodland patches, and the day each went out. */
+  readonly scorched: readonly (readonly [number, number])[];
+  readonly fault?: Fault;
+  /** Goals met, by id. */
+  readonly goals: readonly string[];
+  /** The most people the city has ever had. */
+  readonly peak: number;
   readonly tally: Tally;
   readonly news: readonly NewsItem[];
 }

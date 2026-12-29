@@ -11,9 +11,12 @@ import {
   Points,
   ShaderMaterial,
   type Texture,
+  Vector2,
   Vector3,
 } from 'three';
+import { patchCentre, REGROWTH } from '../sim/forest.ts';
 import { hash } from '../sim/random.ts';
+import { heightAt } from '../sim/terrain.ts';
 import type { CityState } from '../sim/types.ts';
 import { lampPositions } from './city.ts';
 import type { Atmosphere } from './materials.ts';
@@ -118,24 +121,31 @@ const createFunnel = (atmosphere: Atmosphere, map: Texture) => {
 };
 
 const PUFFS = 30;
+const BLAZE_PUFFS = 26;
 
-const createSmoke = (atmosphere: Atmosphere, map: Texture) => {
-  const uniforms = { ...atmosphere, uPixels: { value: 600 }, map: { value: map } };
+const createSmoke = (atmosphere: Atmosphere, map: Texture, scale = 1) => {
+  const uniforms = {
+    ...atmosphere,
+    uPixels: { value: 600 },
+    uScale: { value: scale },
+    uWind: { value: new Vector2(1.4, 0) },
+    map: { value: map },
+  };
   const material = new ShaderMaterial({
     uniforms,
     transparent: true,
     depthWrite: false,
     blending: NormalBlending,
-    vertexShader: `attribute vec2 puff; uniform float uTime, uPixels; varying vec4 tone;
+    vertexShader: `attribute vec2 puff; uniform float uTime, uPixels, uScale; uniform vec2 uWind; varying vec4 tone;
       void main(){ float fire = puff.y; bool flame = fire > .5 && fract(puff.x * 15.) < .6;
       float life = fract(puff.x + uTime * (flame ? .9 : .2));
-      vec3 p = position + (flame
+      vec3 p = position + uScale * (flame
         ? vec3(sin(puff.x * 40. + uTime * 5.) * .12, life * 1.1, cos(puff.x * 31. + uTime * 4.) * .12)
-        : vec3(sin(puff.x * 40. + uTime) * .3 + life * 1.4, .4 + life * (fire > .5 ? 5.5 : 2.4), cos(puff.x * 31.) * .4));
+        : vec3(sin(puff.x * 40. + uTime) * .3 + life * uWind.x, .4 + life * (fire > .5 ? 5.5 : 2.4), cos(puff.x * 31.) * .4 + life * uWind.y));
       vec4 view = viewMatrix * vec4(p, 1.);
       tone = flame ? vec4(mix(vec3(1., .82, .25), vec3(.95, .25, .05), life), 1. - life * .8)
         : vec4(vec3(.16), (1. - life) * .42);
-      gl_PointSize = uPixels * (flame ? .62 * (1. - life * .6) : .45 + life * 1.3) / -view.z;
+      gl_PointSize = uScale * uPixels * (flame ? .62 * (1. - life * .6) : .45 + life * 1.3) / -view.z;
       gl_Position = projectionMatrix * view; }`,
     fragmentShader: DOT,
   });
@@ -173,11 +183,12 @@ export const createEffects = (atmosphere: Atmosphere) => {
   const snow = createSnow(atmosphere, dot);
   const funnel = createFunnel(atmosphere, dot);
   const smoke = createSmoke(atmosphere, dot);
+  const inferno = createSmoke(atmosphere, dot, 1.9);
   const lamps = createLamps(atmosphere, dot);
   const bolt = new Line(new BufferGeometry(), new LineBasicMaterial({ color: 0xf3f6ff, transparent: true }));
   bolt.visible = false;
   bolt.frustumCulled = false;
-  group.add(rain.mesh, snow.mesh, funnel.mesh, smoke.mesh, lamps.mesh, bolt);
+  group.add(rain.mesh, snow.mesh, funnel.mesh, smoke.mesh, inferno.mesh, lamps.mesh, bolt);
 
   let roads: readonly number[] = [];
   let ruins = '';
@@ -198,6 +209,44 @@ export const createEffects = (atmosphere: Atmosphere) => {
       );
     });
     bolt.geometry.setFromPoints(points);
+  };
+
+  let blazes: CityState['blazes'] | undefined;
+  let scorched: CityState['scorched'] | undefined;
+  /** Flames and smoke over burning woods, and the scorched ground beneath. */
+  const updateWoods = (state: CityState): void => {
+    if (state.blazes === blazes && state.scorched === scorched) return;
+    blazes = state.blazes;
+    scorched = state.scorched;
+    const map = atmosphere.uBurn.value;
+    const data = map.image.data as Uint8Array;
+    data.fill(0);
+    for (const [patch, day] of scorched)
+      data[patch * 2] = Math.round(255 * Math.max(0, 1 - (state.day - day) / (REGROWTH * 0.6)));
+    for (const { patch, fuel } of blazes) {
+      data[patch * 2] = Math.round(255 * (1 - fuel));
+      data[patch * 2 + 1] = Math.round(255 * Math.min(1, fuel * 1.6));
+    }
+    map.needsUpdate = true;
+    inferno.mesh.visible = blazes.length > 0;
+    if (state.disaster?.kind === 'wildfire') {
+      const { heading } = state.disaster;
+      inferno.uniforms.uWind.value.set(Math.cos(heading) * 4.2, Math.sin(heading) * 4.2);
+    }
+    const puffs = blazes.flatMap(({ patch }) =>
+      Array.from({ length: BLAZE_PUFFS }, (_, i) => ({ patch, i })),
+    );
+    const spots = puffs.flatMap(({ patch, i }) => {
+      const centre = patchCentre(patch);
+      const x = centre.x + (hash(patch, i, 8) - 0.5) * 3;
+      const z = centre.z + (hash(patch, i, 9) - 0.5) * 3;
+      return [x, heightAt(state.seed, x, z) + 0.35, z];
+    });
+    inferno.mesh.geometry.setAttribute('position', new BufferAttribute(new Float32Array(spots), 3));
+    inferno.mesh.geometry.setAttribute(
+      'puff',
+      new BufferAttribute(new Float32Array(puffs.flatMap(({ patch, i }) => [hash(patch, i, 10), 1])), 2),
+    );
   };
 
   const update = (
@@ -225,7 +274,7 @@ export const createEffects = (atmosphere: Atmosphere) => {
       if (spot.distanceTo(goal) > 12) spot.copy(goal);
       else spot.lerp(goal, Math.min(1, dt * 4));
     }
-    for (const { uniforms } of [funnel, smoke, lamps]) uniforms.uPixels.value = view.pixels;
+    for (const { uniforms } of [funnel, smoke, inferno, lamps]) uniforms.uPixels.value = view.pixels;
 
     if (state.roads !== roads) {
       roads = state.roads;
@@ -263,6 +312,7 @@ export const createEffects = (atmosphere: Atmosphere) => {
         ),
       );
     }
+    updateWoods(state);
     if (state.weather.strike !== undefined) strike(state);
     flash = Math.max(0, flash - dt * 3);
     bolt.visible = flash > 0.35;

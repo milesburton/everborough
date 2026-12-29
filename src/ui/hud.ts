@@ -26,7 +26,7 @@ export const dateText = (day: number): string => `${MONTHS[monthOf(day)]}, year 
 export const alertFor = (
   state: CityState,
 ): { readonly text: string; readonly x: number; readonly z: number } | undefined => {
-  const { disaster, lots, units, weather } = state;
+  const { disaster, lots, units, weather, blazes } = state;
   const fires = lots.filter((lot) => lot.status === 'burning');
   const ruins = lots.filter((lot) => lot.status === 'ruined');
   const trapped = ruins.reduce((sum, lot) => sum + (lot.trapped ?? 0), 0);
@@ -34,13 +34,14 @@ export const alertFor = (
   const spot = disaster ?? weather.funnel ?? (lot ? { x: lot.x + 1, z: lot.z + 1 } : undefined);
   if (!spot) return undefined;
   const title = disaster
-    ? DISASTER_NAMES[disaster.kind]
+    ? `${disaster.magnitude ? `Magnitude ${disaster.magnitude} ` : ''}${disaster.magnitude ? DISASTER_NAMES[disaster.kind].toLowerCase() : DISASTER_NAMES[disaster.kind]}`
     : weather.funnel
       ? 'Tornado'
       : fires.length
         ? 'Fire'
         : 'Recovery';
   const parts = [
+    blazes.length ? `${(blazes.length * 9).toLocaleString('en-GB')} tiles of woodland alight` : '',
     fires.length ? `${fires.length} on fire` : '',
     ruins.length ? `${ruins.length} wrecked` : '',
     trapped ? `${trapped} to rescue` : '',
@@ -243,6 +244,35 @@ export const createHud = (actions: HudActions) => {
     card.style.translate = `${Math.max(8, x)}px ${y}px`;
   };
 
+  interface GoalView {
+    readonly title: string;
+    readonly reward: number;
+    readonly progress: readonly [number, number];
+  }
+  const goalList = element('goals');
+  const showGoals = (goals: readonly GoalView[]): void => {
+    const key = goals.map((goal) => `${goal.title}${goal.progress[0]}`).join('|');
+    if (goalList.dataset.key === key) return;
+    goalList.dataset.key = key;
+    element('goals-panel').hidden = goals.length === 0;
+    goalList.replaceChildren(
+      ...goals.map(({ title, reward, progress: [have, want] }) => {
+        const item = document.createElement('li');
+        const name = document.createElement('span');
+        const prize = document.createElement('small');
+        const bar = document.createElement('progress');
+        name.textContent = title;
+        prize.textContent = `£${reward.toLocaleString('en-GB')}`;
+        bar.max = want;
+        bar.value = Math.max(0, Math.min(have, want));
+        bar.title = `${Math.max(0, Math.round(have)).toLocaleString('en-GB')} of ${want.toLocaleString('en-GB')}`;
+        bar.setAttribute('aria-label', title);
+        item.append(name, prize, bar);
+        return item;
+      }),
+    );
+  };
+
   const report = element('report');
   const reportToggle = element('report-toggle');
   const showReport = (open: boolean): void => {
@@ -321,6 +351,7 @@ export const createHud = (actions: HudActions) => {
     showAlwaysDay,
     showSpeed,
     showLot,
+    showGoals,
     updateReport,
     isReportOpen,
     progress,

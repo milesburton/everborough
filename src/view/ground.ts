@@ -49,7 +49,7 @@ const createLand = (seed: number, atmosphere: Atmosphere): Mesh => {
   geometry.computeVertexNormals();
   const mesh = new Mesh(
     geometry,
-    weathered(new MeshStandardMaterial({ vertexColors: true, roughness: 1 }), atmosphere),
+    weathered(new MeshStandardMaterial({ vertexColors: true, roughness: 1 }), atmosphere, { scorch: true }),
   );
   mesh.receiveShadow = true;
   return mesh;

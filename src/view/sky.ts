@@ -31,6 +31,8 @@ const HIGH = { day: new Color(0x3f86cf), night: new Color(0x0b1430), dusk: new C
 const LOW = { day: new Color(0xbfe0f2), night: new Color(0x26345c), dusk: new Color(0xf0a36c) };
 const GREY = { day: new Color(0x9aa6b1), night: new Color(0x222a38) };
 
+const SMOKE = { high: new Color(0x9a5a38), low: new Color(0xe08a45) };
+
 /** 0 by day, 1 at night. */
 export const nightness = (hour: number): number =>
   1 - smoothstep(5.2, 7.4, hour) + smoothstep(18.2, 20.6, hour);
@@ -72,7 +74,7 @@ export const createSky = (scene: Scene, atmosphere: Atmosphere) => {
   scene.add(lights);
   const fog = new Fog(0xffffff, 50, 260);
   scene.fog = fog;
-  const mood = { gloom: 0, clear: 1 };
+  const mood = { gloom: 0, clear: 1, smoke: 0 };
 
   const update = (
     hour: number,
@@ -81,11 +83,13 @@ export const createSky = (scene: Scene, atmosphere: Atmosphere) => {
     distance: number,
     dt: number,
     flash: number,
+    smoke: number,
   ): void => {
     const [gloom, clear] = GLOOM[weather.kind];
     const ease = Math.min(1, dt * 0.9);
     mood.gloom += (gloom - mood.gloom) * ease;
     mood.clear += (clear - mood.clear) * ease;
+    mood.smoke += (smoke - mood.smoke) * ease * 0.6;
     const night = nightness(hour);
     const dusk =
       Math.max(0, 1 - Math.abs(hour - 6.4) / 1.3, 1 - Math.abs(hour - 19.2) / 1.5) * (1 - mood.gloom);
@@ -98,7 +102,10 @@ export const createSky = (scene: Scene, atmosphere: Atmosphere) => {
     const grey = GREY.day.clone().lerp(GREY.night, night);
     uniforms.high.value.lerp(grey, mood.gloom * 0.9);
     uniforms.low.value.lerp(grey, mood.gloom * 0.8);
-    uniforms.stars.value = night * (1 - mood.gloom);
+    // Smoke from a wildfire turns the whole sky orange.
+    uniforms.high.value.lerp(SMOKE.high, mood.smoke * (0.85 - night * 0.45));
+    uniforms.low.value.lerp(SMOKE.low, mood.smoke * (0.9 - night * 0.5));
+    uniforms.stars.value = night * (1 - mood.gloom) * (1 - mood.smoke);
     uniforms.glare.value = (1 - night) * (1 - mood.gloom);
 
     const swing = ((night > 0.5 ? (hour + 12) % 24 : hour) - 12) / 6.8;
@@ -113,14 +120,18 @@ export const createSky = (scene: Scene, atmosphere: Atmosphere) => {
     camera.near = 10;
     camera.far = 230;
     camera.updateProjectionMatrix();
-    sun.color.set(0xfff3dd).lerp(new Color(0xffb07a), dusk).lerp(new Color(0x8fa8e8), night);
-    sun.intensity = (3.1 * (1 - night) + 0.75 * night) * (1 - mood.gloom * 0.72);
+    sun.color
+      .set(0xfff3dd)
+      .lerp(new Color(0xffb07a), dusk)
+      .lerp(new Color(0x8fa8e8), night)
+      .lerp(new Color(0xff8a45), mood.smoke * 0.7);
+    sun.intensity = (3.1 * (1 - night) + 0.75 * night) * (1 - mood.gloom * 0.72) * (1 - mood.smoke * 0.4);
     bounce.intensity = (1.9 * (1 - night) + 0.85 * night) * (1 + mood.gloom * 0.25) + flash * 3.2;
     bounce.color.copy(uniforms.high.value).lerp(new Color(0xffffff), 0.55);
 
     fog.color.copy(uniforms.low.value);
-    fog.near = (distance * 0.7 + 40) * mood.clear;
-    fog.far = (distance * 1.8 + 190) * mood.clear;
+    fog.near = (distance * 0.7 + 40) * mood.clear * (1 - mood.smoke * 0.45);
+    fog.far = (distance * 1.8 + 190) * mood.clear * (1 - mood.smoke * 0.35);
     dome.position.copy(centre);
 
     atmosphere.uNight.value = night;

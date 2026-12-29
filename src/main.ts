@@ -2,6 +2,7 @@ import './style.css';
 import { GRID } from './config.ts';
 import { advance, createCity, createTown, createWorld, tick } from './sim/city.ts';
 import { applyCommand } from './sim/commands.ts';
+import { openGoals } from './sim/goals.ts';
 import { needsOf, needText, surveyDistricts } from './sim/needs.ts';
 import type { CityState, Command } from './sim/types.ts';
 import { createSaves, MAX_CITIES } from './storage.ts';
@@ -93,7 +94,11 @@ const hud = createHud({
   openCity: (next) => open(next),
   goTo: (x, z) => {
     const { disaster, weather } = state;
-    const high = disaster?.kind === 'saucer' || disaster?.kind === 'meteor' || weather.funnel !== undefined;
+    const high =
+      disaster?.kind === 'saucer' ||
+      disaster?.kind === 'meteor' ||
+      disaster?.kind === 'wildfire' ||
+      weather.funnel !== undefined;
     view?.goTo(x, z, high);
   },
   zoom: (factor) => view?.zoom(factor),
@@ -134,6 +139,7 @@ const start = async (): Promise<void> => {
     },
     undoChanged: hud.setUndo,
   });
+  const { setPeak } = toolbar;
   toolbar.show(undefined);
   hud.showBuild(!state.autoMayor);
 
@@ -211,6 +217,14 @@ const start = async (): Promise<void> => {
       inspected = now;
       inspect();
       if (hud.isReportOpen()) reportNeeds();
+      hud.showGoals(
+        openGoals(state).map((goal) => ({
+          title: goal.title,
+          reward: goal.reward,
+          progress: goal.progress(state),
+        })),
+      );
+      setPeak(state.peak);
     }
     requestAnimationFrame(frame);
   };

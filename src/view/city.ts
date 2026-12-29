@@ -1,7 +1,8 @@
-import { Group } from 'three';
+import { Color, Group } from 'three';
 import { GRID } from '../config.ts';
-import { fractal, hash, pick } from '../sim/random.ts';
-import { cellIndex, heightAt, inGrid, riverDistance, type Terrain } from '../sim/terrain.ts';
+import { hasTree, MARGIN, patchAt, REGROWTH } from '../sim/forest.ts';
+import { clamp, hash, pick } from '../sim/random.ts';
+import { cellIndex, heightAt, inGrid, type Terrain } from '../sim/terrain.ts';
 import type { CityState, Facing, Lot, LotSite } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
 import { type Part, partsFor } from './catalog.ts';
@@ -114,19 +115,16 @@ const UPLAND: readonly ModelId[] = [
 
 interface Tree extends Placement {
   readonly cell: number;
+  readonly patch: number;
 }
 
 const plantForest = (seed: number): readonly Tree[] => {
-  const reach = 45;
-  const span = GRID + reach * 2;
+  const span = GRID + MARGIN * 2;
   return Array.from(
     { length: span * span },
-    (_, i) => [(i % span) - reach, Math.floor(i / span) - reach] as const,
+    (_, i) => [(i % span) - MARGIN, Math.floor(i / span) - MARGIN] as const,
   )
-    .filter(([x, z]) => {
-      const wood = fractal(seed + 51, x / 11, z / 11);
-      return hash(seed, x, z, 702) < (wood > 0.56 ? 0.52 : 0.025) && riverDistance(seed, x, z) > 1.6;
-    })
+    .filter(([x, z]) => hasTree(seed, x, z))
     .map(([x, z]): Tree => {
       const px = x + 0.15 + hash(seed, x, z, 703) * 0.7;
       const pz = z + 0.15 + hash(seed, x, z, 704) * 0.7;
@@ -134,6 +132,7 @@ const plantForest = (seed: number): readonly Tree[] => {
       const roll = hash(seed, x, z, 705);
       return {
         cell: inGrid(x, z) ? cellIndex(x, z) : -1,
+        patch: patchAt(x + 0.5, z + 0.5),
         model: pick(height > 1.2 ? UPLAND : LOWLAND, roll),
         x: px,
         y: height,
@@ -142,9 +141,27 @@ const plantForest = (seed: number): readonly Tree[] => {
         scale: 0.6 + hash(seed, x, z, 706) * 0.45,
         tint: pick(LEAVES, hash(seed, x, z, 709)),
       };
-    })
-    .filter((tree) => tree.y < 9);
+    });
 };
+
+const CHARCOAL = new Color(0x1d1815);
+const shade = new Color();
+/** Trees blacken as they burn, stand charred for a while, then grow back from saplings. */
+const treeNow = (tree: Tree, fuel: number | undefined, burntFor: number | undefined): Placement => {
+  if (fuel !== undefined)
+    return {
+      ...tree,
+      tint: shade
+        .set(tree.tint ?? 0xffffff)
+        .lerp(CHARCOAL, 1 - fuel * 0.75)
+        .getHex(),
+    };
+  if (burntFor === undefined) return tree;
+  if (burntFor < CHARRED_DAYS) return { ...tree, tint: 0x1d1815, scale: tree.scale * 0.82 };
+  const grown = clamp((burntFor - CHARRED_DAYS) / (REGROWTH - CHARRED_DAYS), 0, 1);
+  return { ...tree, scale: tree.scale * (0.2 + grown * 0.8) };
+};
+const CHARRED_DAYS = 150;
 
 /** Draws the city's lots, roads and woods. It only reads the state it is given. */
 /** How tall a lot's building stands, so the pointer can find it. */
@@ -168,6 +185,7 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
   const forest = plantForest(terrain.seed);
   let shown: Pick<CityState, 'roads' | 'lots'> | undefined;
   let treesFor = '';
+  let blazes: CityState['blazes'] | undefined;
 
   const update = (state: CityState): void => {
     if (shown?.roads !== state.roads) layers.roads.update(roadPlacements(terrain, state.roads));
@@ -179,15 +197,24 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
       layers.lots.update(state.lots.flatMap((lot) => lotPlacements(models, lot)));
       ground.update(state.lots);
     }
-    const key = `${state.roads.length}/${state.lots.length}`;
-    if (key !== treesFor) {
+    // Burnt woods change slowly, so they are only redrawn now and then once the fire is out.
+    const season = state.scorched.length > 0 ? Math.floor(state.day / 20) : 0;
+    const key = `${state.roads.length}/${state.lots.length}/${state.scorched.length}/${season}`;
+    if (key !== treesFor || blazes !== state.blazes) {
+      blazes = state.blazes;
+      const burning = new Map(state.blazes.map(({ patch, fuel }) => [patch, fuel]));
+      const burnt = new Map(state.scorched.map(([patch, day]) => [patch, state.day - day]));
       const taken = new Set([
         ...state.roads,
         ...state.lots.flatMap(({ x, z }) =>
           [0, 1].flatMap((dx) => [0, 1].map((dz) => cellIndex(x + dx, z + dz))),
         ),
       ]);
-      layers.trees.update(forest.filter((tree) => !taken.has(tree.cell)));
+      layers.trees.update(
+        forest
+          .filter((tree) => !taken.has(tree.cell))
+          .map((tree) => treeNow(tree, burning.get(tree.patch), burnt.get(tree.patch))),
+      );
       treesFor = key;
     }
     shown = state;

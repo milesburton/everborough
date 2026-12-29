@@ -1,15 +1,55 @@
 import { GRID } from '../config.ts';
+import { PATCH, patchAt } from './forest.ts';
 import { clamp, hash } from './random.ts';
 import type { Cause, CityState, Disaster, DisasterKind, Lot } from './types.ts';
+import { blazeCentre, dampness, embersNear, isDry, stepWildfire, wildfireStart } from './wildfire.ts';
 
 export const DISASTER_NAMES: Readonly<Record<DisasterKind, string>> = {
   fire: 'Major fire',
+  wildfire: 'Wildfire',
   earthquake: 'Earthquake',
   meteor: 'Meteor strike',
   saucer: 'Alien saucer',
 };
 
-const LENGTH: Readonly<Record<DisasterKind, number>> = { fire: 4, earthquake: 9, meteor: 14, saucer: 130 };
+const LENGTH: Readonly<Record<DisasterKind, number>> = {
+  fire: 4,
+  wildfire: 220,
+  earthquake: 62,
+  meteor: 14,
+  saucer: 130,
+};
+/** The main shock, then weaker aftershocks: first day, last day and strength. */
+const SHOCKS = [
+  [0, 8, 1],
+  [22, 24, 0.4],
+  [40, 41.5, 0.28],
+  [57, 58, 0.18],
+] as const;
+
+/** How hard the ground shakes, 0 to 1, this long after an earthquake began. */
+export const shaking = (age: number): number =>
+  SHOCKS.reduce((most, [from, to, strength]) => {
+    if (age < from || age > to) return most;
+    return Math.max(most, strength * Math.min(1, (age - from) * 1.5 + 0.2, (to - age) * 0.8 + 0.2));
+  }, 0);
+
+/** The fault reaches this far each way from the epicentre. */
+export const FAULT_REACH = 30;
+
+/** How strongly an earthquake is felt at a place. It is worst along the fault. */
+export const faultForce = (
+  quake: Pick<Disaster, 'x' | 'z' | 'heading' | 'magnitude'>,
+  x: number,
+  z: number,
+): number => {
+  const [dx, dz] = [x - quake.x, z - quake.z];
+  const along = Math.abs(dx * Math.cos(quake.heading) + dz * Math.sin(quake.heading));
+  const across = Math.abs(dz * Math.cos(quake.heading) - dx * Math.sin(quake.heading));
+  const power = ((quake.magnitude ?? 6.5) - 4.5) / 2;
+  return power * Math.exp(-across / 8) * Math.exp(-Math.max(0, along - FAULT_REACH * 0.6) / 10);
+};
+
 /** Days between a meteor being seen and landing. */
 export const METEOR_FALL = 8;
 /** A town smaller than this is left in peace. */
@@ -27,11 +67,42 @@ export const beginDisaster = (state: CityState, kind: DisasterKind): CityState =
   if (state.disaster || !target) return state;
   const heading = hash(seed, day, 802) * Math.PI * 2;
   const centre = GRID / 2;
-  const at =
-    kind === 'saucer'
-      ? { x: centre - Math.cos(heading) * 46, z: centre - Math.sin(heading) * 46 }
-      : { x: target.x + 1, z: target.z + 1 };
-  return { ...state, disaster: { kind, since: day, until: day + LENGTH[kind], ...at, heading, health: 1 } };
+  const base = { kind, since: day, until: day + LENGTH[kind], heading, health: 1 };
+  const at = { x: target.x + 1, z: target.z + 1 };
+  switch (kind) {
+    case 'saucer':
+      return {
+        ...state,
+        disaster: { ...base, x: centre - Math.cos(heading) * 46, z: centre - Math.sin(heading) * 46 },
+      };
+    case 'earthquake': {
+      const magnitude = Math.round((5.6 + hash(seed, day, 808) * 2.2) * 10) / 10;
+      return {
+        ...state,
+        disaster: { ...base, ...at, magnitude },
+        fault: { ...at, heading, magnitude, day },
+      };
+    }
+    case 'wildfire': {
+      const start = wildfireStart(state);
+      return start
+        ? {
+            ...state,
+            disaster: { ...base, ...start },
+            // It is well alight by the time anyone notices.
+            blazes: [
+              patchAt(start.x, start.z),
+              patchAt(start.x + Math.cos(start.heading) * PATCH, start.z + Math.sin(start.heading) * PATCH),
+              patchAt(start.x - Math.sin(start.heading) * PATCH, start.z + Math.cos(start.heading) * PATCH),
+            ]
+              .filter((patch, i, all) => all.indexOf(patch) === i)
+              .map((patch) => ({ patch, fuel: 1 })),
+          }
+        : state;
+    }
+    default:
+      return { ...state, disaster: { ...base, ...at } };
+  }
 };
 
 const steer = (state: CityState, saucer: Disaster): Disaster => {
@@ -62,8 +133,22 @@ export const stepDisaster = (state: CityState): CityState => {
   const { disaster, seed, day } = state;
   if (!disaster) {
     if (!state.disasters || state.population < MIN_POPULATION || hash(seed, day, 804) > 1 / 800) return state;
-    const kinds: readonly DisasterKind[] = ['fire', 'fire', 'earthquake', 'meteor', 'saucer'];
+    const kinds: readonly DisasterKind[] = [
+      'fire',
+      isDry(day) ? 'wildfire' : 'fire',
+      'earthquake',
+      'meteor',
+      'saucer',
+    ];
     return beginDisaster(state, kinds[Math.floor(hash(seed, day, 805) * kinds.length)] as DisasterKind);
+  }
+  if (disaster.kind === 'wildfire') {
+    const woods = stepWildfire(state, disaster.heading);
+    const centre = blazeCentre(woods.blazes);
+    const { disaster: _, ...rest } = state;
+    return centre && day < disaster.until
+      ? { ...state, ...woods, disaster: { ...disaster, ...centre } }
+      : { ...rest, ...woods, blazes: [] };
   }
   const health = disaster.kind === 'saucer' ? disaster.health - jetsOver(state) * 0.011 : disaster.health;
   if (day >= disaster.until || health <= 0) {
@@ -91,10 +176,14 @@ export const harmTo = (state: CityState, lot: Lot): Harm | undefined => {
       if (gap < 2.9) return { cause: 'meteor', wrecked: true };
       return gap < 6 && roll < 0.55 ? { cause: 'meteor', wrecked: false } : undefined;
     case 'earthquake': {
-      const force = Math.exp(-gap / 16);
-      if (roll < 0.016 * force) return { cause: 'earthquake', wrecked: true };
-      return roll > 1 - 0.006 * force ? { cause: 'earthquake', wrecked: false } : undefined;
+      const force = faultForce(disaster, lot.x + 1, lot.z + 1) * shaking(age);
+      if (roll < 0.03 * force) return { cause: 'earthquake', wrecked: true };
+      return roll > 1 - 0.008 * force ? { cause: 'earthquake', wrecked: false } : undefined;
     }
+    case 'wildfire':
+      return lot.status === 'active' && roll < embersNear(state, lot) * 0.028 * dampness(state)
+        ? { cause: 'wildfire', wrecked: false }
+        : undefined;
     case 'saucer':
       return disaster.beam === lot.id && lot.status === 'active'
         ? { cause: 'saucer', wrecked: false }
@@ -115,14 +204,6 @@ export const catchesFire = (state: CityState, lot: Lot, burning: readonly Lot[])
   const risk = nearby * 0.0075 * dampness(state) + accident * (lot.zone === 'service' ? 0 : 1);
   return risk > 0 && hash(state.seed, state.day, lot.id, 807) < risk;
 };
-
-/** Rain and snow hold fires back. */
-export const dampness = ({ weather }: CityState): number =>
-  weather.kind === 'rain' || weather.kind === 'storm' || weather.kind === 'flood'
-    ? 0.35
-    : weather.kind === 'snow'
-      ? 0.5
-      : 1;
 
 export const ignite = (state: CityState, lot: Lot, cause: Cause, heat = 0.25): Lot => ({
   ...lot,
