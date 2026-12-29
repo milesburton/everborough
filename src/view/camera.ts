@@ -27,6 +27,7 @@ export const createCamera = (canvas: HTMLElement) => {
   controls.minPolarAngle = 0.12;
   controls.maxPolarAngle = 1.36;
   controls.zoomToCursor = true;
+  controls.update();
   const held = new Set<string>();
   const typing = (target: EventTarget | null) =>
     target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);

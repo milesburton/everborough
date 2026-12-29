@@ -102,6 +102,8 @@ export const createView = async (
       ((clientX - box.left) / box.width) * 2 - 1,
       1 - ((clientY - box.top) / box.height) * 2,
     );
+    // The camera may have moved since the last frame was drawn.
+    view.camera.updateMatrixWorld();
     raycaster.setFromCamera(pointer, view.camera);
     const hit = raycaster.ray.intersectPlane(floor, new Vector3());
     return hit ? { x: Math.floor(hit.x), z: Math.floor(hit.z) } : undefined;
@@ -114,6 +116,14 @@ export const createView = async (
     offset.setLength(high ? 44 : Math.min(offset.length(), 26));
     view.controls.target.set(x, 0, z);
     view.camera.position.copy(view.controls.target).add(offset);
+    view.controls.update();
+  };
+
+  /** Puts the camera back exactly where it was. */
+  const restore = (position: readonly number[], target: readonly number[]): void => {
+    view.camera.position.fromArray([...position]);
+    view.controls.target.fromArray([...target]);
+    view.controls.update();
   };
 
   const setBuilding = (on: boolean): void => {
@@ -126,6 +136,7 @@ export const createView = async (
     overlay,
     setBuilding,
     goTo,
+    restore,
     pick,
     zoom: view.zoom,
     camera: view.camera,

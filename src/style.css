@@ -208,6 +208,7 @@ footer a {
   background: var(--accent);
 }
 #loading.done {
+  pointer-events: none;
   opacity: 0;
   visibility: hidden;
 }

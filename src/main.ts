@@ -109,10 +109,7 @@ const start = async (): Promise<void> => {
   const scene = await createView(canvas, world, hud.progress);
   view = scene;
   const camera = saved?.session?.camera;
-  if (camera) {
-    scene.camera.position.fromArray([...camera.position]);
-    scene.controls.target.fromArray([...camera.target]);
-  }
+  if (camera) scene.restore(camera.position, camera.target);
   if (!saved && !state.autoMayor) scene.goTo(GRID / 2, GRID / 2);
   setSpeed(speed);
   hud.showAlwaysDay(alwaysDay);

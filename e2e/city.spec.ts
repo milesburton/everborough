@@ -58,7 +58,19 @@ test('the city loads, survives a disaster and is there when you come back', asyn
   expect(problems).toEqual([]);
 });
 
-test('a player can draw a road, zone beside it and undo', async ({ page }) => {
+test('a player can draw a road and undo it, even before the first frame', async ({ page }) => {
+  // Slow machines can receive a click before anything is drawn. This makes every machine do it.
+  await page.addInitScript(() => {
+    const draw = window.requestAnimationFrame.bind(window);
+    let held = true;
+    window.requestAnimationFrame = (frame) =>
+      held
+        ? window.setTimeout(() => {
+            held = false;
+            draw(frame);
+          }, 5000)
+        : draw(frame);
+  });
   await page.goto('/?seed=42&start=build&debug');
   await ready(page);
   await expect(page.locator('#build')).toBeVisible();
