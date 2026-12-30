@@ -10,7 +10,10 @@ interface Debug {
     };
     readonly skip: (days: number) => void;
     readonly setSpeed: (speed: number) => void;
-    readonly view: { readonly controls: { readonly target: { x: number; z: number } } };
+    readonly view: {
+      readonly controls: { readonly target: { x: number; z: number } };
+      readonly pick: (x: number, y: number) => { readonly x: number; readonly z: number } | undefined;
+    };
   };
 }
 
@@ -143,4 +146,36 @@ test('new cities have maps of their own, unless the test map is wanted', async (
   expect(again.seed).toBe(42);
   expect(again.day).toBeLessThan(later.day);
   await expect(page.locator('#cities option')).toHaveCount(3);
+});
+
+test('clicks land on the right tile where the streets curve', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  await page.goto('/?seed=1277650&start=build&debug');
+  await ready(page);
+  await page.evaluate(() => (window as unknown as Debug).city.setSpeed(0));
+  const roads = () => page.evaluate(() => (window as unknown as Debug).city.state.roads);
+  const before = await roads();
+
+  await page.keyboard.press('2');
+  const [from, to] = [
+    { x: 700, y: 180 },
+    { x: 900, y: 180 },
+  ];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y);
+  await expect(page.locator('#hint')).toContainText('road tile', { timeout: 30_000 });
+  const under = await page.evaluate(
+    (points) => {
+      const { view } = (window as unknown as Debug).city;
+      return points.map(({ x, y }) => view.pick(x, y)).map((tile) => (tile ? tile.z * 120 + tile.x : -1));
+    },
+    [from, to],
+  );
+  await page.mouse.up();
+  await expect.poll(async () => (await roads()).length, { timeout: 30_000 }).toBeGreaterThan(before.length);
+  expect(await roads()).toEqual(expect.arrayContaining(under));
+  expect(problems).toEqual([]);
 });

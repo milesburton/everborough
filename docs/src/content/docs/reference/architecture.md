@@ -43,6 +43,18 @@ they are slow.
 
 The colours avoid red against green and were checked for common kinds of colour blindness.
 
+## Curved streets
+
+The simulation only knows square tiles. `src/view/bend.ts` curves them as they are drawn: it adds one smooth function to the shader
+steps that every Three.js material shares, so roads, buildings, water and effects all move together. Routes, saves and rules are the
+same as on a straight map.
+
+- The curve comes from the seed. A page shows one city, so there is one curve for each page.
+- The same function exists in TypeScript, with its inverse. The camera and the mouse use it to find the right tile.
+- Tests check that the land never folds over, that buildings are not squashed, and that every tile can be found again.
+- Give view code positions on the square map, as usual. A custom shader must include `common` and call `bend()` itself, unless it
+  follows the camera, as rain does.
+
 ## Building tools
 
 `src/sim/tools.ts` turns a drag into a proposal: a command, the cells to highlight, the cost and any problem. It is pure,

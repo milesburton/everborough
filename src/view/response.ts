@@ -89,10 +89,11 @@ const createStreams = (atmosphere: Atmosphere, map: Texture) => {
       transparent: true,
       depthWrite: false,
       blending: NormalBlending,
-      vertexShader: `attribute vec3 goal, paint, shape; uniform float uTime, uPixels; varying vec4 tone;
+      vertexShader: `#include <common>
+        attribute vec3 goal, paint, shape; uniform float uTime, uPixels; varying vec4 tone;
         void main(){ float t = fract(shape.x + uTime * 1.5); vec3 p = mix(position, goal, t);
         p.y += sin(t * 3.1416) * shape.y; p += (fract(vec3(shape.x * 7., shape.x * 13., shape.x * 23.)) - .5) * t * .35;
-        vec4 view = viewMatrix * vec4(p, 1.); tone = vec4(paint, .8 * (1. - t * .5));
+        vec4 view = viewMatrix * vec4(bend(p), 1.); tone = vec4(paint, .8 * (1. - t * .5));
         gl_PointSize = uPixels * shape.z / -view.z; gl_Position = projectionMatrix * view; }`,
       fragmentShader:
         'uniform sampler2D map; varying vec4 tone; void main(){ gl_FragColor = tone * texture2D(map, gl_PointCoord); }',
@@ -127,8 +128,9 @@ const createBeacons = (atmosphere: Atmosphere, map: Texture) => {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      vertexShader: `uniform float uTime, uPixels, uNight, uSteady; varying vec4 tone;
-        void main(){ vec4 view = viewMatrix * vec4(position, 1.);
+      vertexShader: `#include <common>
+        uniform float uTime, uPixels, uNight, uSteady; varying vec4 tone;
+        void main(){ vec4 view = viewMatrix * vec4(bend(position), 1.);
         float beat = mix(step(.5, fract(uTime * 1.4 + float(gl_VertexID) * .37)), .6, uSteady);
         tone = vec4(.2, .45, 1., (.35 + .65 * beat) * (.75 + .25 * uNight));
         gl_PointSize = max(uPixels * .55 / -view.z, 5.); gl_Position = projectionMatrix * view; }`,

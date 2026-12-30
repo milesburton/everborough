@@ -20,10 +20,11 @@ description: What is done and what could come next.
 13. Power, water and refuse, with bills to pay for them
 14. Extreme weather, and a power grid that can collapse
 15. Overlays for power, crime, wealth, work and emergency cover
+16. Curved streets
 
 ## Later
 
-- Curved and angled roads
+- Diagonal roads that cut across the street pattern
 - The alien saucer, if it can be made to fit
 - Simpler models for distant buildings, for phones
 - Sharing a city by link

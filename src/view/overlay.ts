@@ -1,9 +1,11 @@
 import {
+  BufferAttribute,
+  BufferGeometry,
   Color,
-  GridHelper,
   Group,
   InstancedMesh,
-  type LineBasicMaterial,
+  LineBasicMaterial,
+  LineSegments,
   MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
@@ -12,15 +14,22 @@ import { GRID } from '../config.ts';
 
 const MAX_CELLS = 4000;
 
+/** One short line for each side of a tile, so that the grid can follow curved streets. */
+const gridLines = (): BufferGeometry => {
+  const spots = Array.from({ length: GRID + 1 }, (_, at) =>
+    Array.from({ length: GRID }, (_, i) => [at, 0.03, i, at, 0.03, i + 1, i, 0.03, at, i + 1, 0.03, at]),
+  ).flat(2);
+  return new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(spots), 3));
+};
+
 /** The tile grid and the highlighted cells shown while building. */
 export const createOverlay = () => {
   const group = new Group();
-  const grid = new GridHelper(GRID, GRID, 0x17324a, 0x17324a);
-  grid.position.set(GRID / 2, 0.03, GRID / 2);
-  const lines = grid.material as LineBasicMaterial;
-  lines.transparent = true;
-  lines.opacity = 0.16;
-  lines.depthWrite = false;
+  const grid = new LineSegments(
+    gridLines(),
+    new LineBasicMaterial({ color: 0x17324a, transparent: true, opacity: 0.16, depthWrite: false }),
+  );
+  grid.frustumCulled = false;
   const cells = new InstancedMesh(
     new PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }),

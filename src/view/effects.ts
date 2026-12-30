@@ -107,12 +107,13 @@ const createFunnel = (atmosphere: Atmosphere, map: Texture) => {
     uniforms,
     transparent: true,
     depthWrite: false,
-    vertexShader: `uniform float uTime, uAmount, uPixels; uniform vec3 uAt; varying vec4 tone;
+    vertexShader: `#include <common>
+      uniform float uTime, uAmount, uPixels; uniform vec3 uAt; varying vec4 tone;
       void main(){ float h = fract(position.x + uTime * .1 * (.5 + position.z)); float r = .35 + pow(h, 1.7) * 4.2;
       r *= .8 + position.z * .35; float a = position.y * 6.283 - uTime * (7. / (.5 + r * .55));
       vec3 p = uAt + vec3(cos(a) * r + sin(uTime * 1.3 + h * 5.) * h * 1.3, h * 15., sin(a) * r + cos(uTime * 1.1 + h * 4.) * h * 1.1);
       if (position.z > .86) { float d = 1. + position.x * 2.6; p = uAt + vec3(cos(a) * d, position.y * .9, sin(a) * d); }
-      vec4 view = viewMatrix * vec4(p, 1.); float shade = .27 + .2 * position.z + h * .14;
+      vec4 view = viewMatrix * vec4(bend(p), 1.); float shade = .27 + .2 * position.z + h * .14;
       tone = vec4(vec3(shade, shade * .97, shade * .95), uAmount * .34 * (1. - smoothstep(.75, 1., h)));
       gl_PointSize = uPixels * (.55 + h * 1.5) / -view.z; gl_Position = projectionMatrix * view; }`,
     fragmentShader: DOT,
@@ -140,13 +141,14 @@ const createSmoke = (atmosphere: Atmosphere, map: Texture, scale = 1, shade = 0.
     transparent: true,
     depthWrite: false,
     blending: NormalBlending,
-    vertexShader: `attribute vec2 puff; uniform float uTime, uPixels, uScale, uShade; uniform vec2 uWind; varying vec4 tone;
+    vertexShader: `#include <common>
+      attribute vec2 puff; uniform float uTime, uPixels, uScale, uShade; uniform vec2 uWind; varying vec4 tone;
       void main(){ float fire = puff.y; bool flame = fire > .5 && fract(puff.x * 15.) < .6;
       float life = fract(puff.x + uTime * (flame ? .9 : .2));
       vec3 p = position + uScale * (flame
         ? vec3(sin(puff.x * 40. + uTime * 5.) * .12, life * 1.1, cos(puff.x * 31. + uTime * 4.) * .12)
         : vec3(sin(puff.x * 40. + uTime) * .3 + life * uWind.x, .4 + life * (fire > .5 ? 5.5 : 2.4), cos(puff.x * 31.) * .4 + life * uWind.y));
-      vec4 view = viewMatrix * vec4(p, 1.);
+      vec4 view = viewMatrix * vec4(bend(p), 1.);
       tone = flame ? vec4(mix(vec3(1., .82, .25), vec3(.95, .25, .05), life), 1. - life * .8)
         : vec4(vec3(uShade), (1. - life) * .42);
       gl_PointSize = uScale * uPixels * (flame ? .62 * (1. - life * .6) : .45 + life * 1.3) / -view.z;
@@ -169,8 +171,9 @@ const createLamps = (atmosphere: Atmosphere, map: Texture) => {
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
-    vertexShader: `uniform float uNight, uPixels, uPower; varying vec4 tone;
-      void main(){ vec4 view = viewMatrix * vec4(position, 1.); tone = vec4(1., .74, .38, uNight * .6 * uPower);
+    vertexShader: `#include <common>
+      uniform float uNight, uPixels, uPower; varying vec4 tone;
+      void main(){ vec4 view = viewMatrix * vec4(bend(position), 1.); tone = vec4(1., .74, .38, uNight * .6 * uPower);
       gl_PointSize = uPixels * .75 / -view.z; gl_Position = projectionMatrix * view; }`,
     fragmentShader: DOT,
   });

@@ -28,8 +28,20 @@ go round. Every map has a dry centre and enough flat land for a full game.
 | Boroughs | Each neighbourhood has its own pattern and direction | 2 in 4 |
 | Grid | One regular grid for the whole city | 1 in 4 |
 
-Streets follow shores and hills in steps, as everything sits on square tiles. This is the automatic mayor's plan. When you build the
-city yourself, draw the roads wherever you like.
+This is the automatic mayor's plan. When you build the city yourself, draw the roads wherever you like.
+
+## Curves
+
+![A river-mouth city whose streets and bridges curve](../../../assets/curves.webp)
+
+Old and borough cities curve. Streets sweep and wind, and plots, buildings, bridges and rivers turn with them. Old cities wind the
+most. Grid cities, the test map and older cities stay straight.
+
+The curve belongs to the land, not to one road. Roads you draw follow it, and the lines shown while building tell you which way they
+will run. You cannot draw a diagonal across the lines, so streets still meet at crossroads and T-junctions.
+
+Cities already saved on varied maps curve too, unless they are grids. Nothing in them is moved, lost or rebuilt, as only the drawing
+has changed.
 
 On these maps, the mayor builds beyond a new bridge before paying for the next one.
 
@@ -50,6 +62,7 @@ first map generator. Varied maps have seeds from 1,000,000 up.
 - `src/sim/landscape.ts`: water, shores and hills. It tries again until a map is fit to build on.
 - `src/sim/streetplan.ts`: street layouts, plots and bridges
 - `src/sim/terrain.ts` and `src/sim/plan.ts`: choose between the first maps and varied ones
+- `src/view/bend.ts`: curves the map as it is drawn. See [Architecture](../architecture/#curved-streets)
 
 Changing how a seed becomes a map would put saved cities on the wrong land. To change the generator, give the new version its own
 range of seeds. A test guards the first maps.

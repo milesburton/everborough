@@ -3,6 +3,7 @@ import {
   NeutralToneMapping,
   PCFShadowMap,
   Plane,
+  Ray,
   Raycaster,
   Scene,
   Vector2,
@@ -14,6 +15,7 @@ import { isEnding } from '../sim/eras.ts';
 import type { CityState, Lot } from '../sim/types.ts';
 import { coldness, dryness, heatOf } from '../sim/weather.ts';
 import { loadModels } from './assets.ts';
+import { createBend, installBend } from './bend.ts';
 import { createCamera } from './camera.ts';
 import { createCityView, heightOf } from './city.ts';
 import { createEffects } from './effects.ts';
@@ -43,6 +45,8 @@ export const createView = async (
   renderer.toneMappingExposure = 0.9;
 
   const scene = new Scene();
+  const bend = createBend(world.terrain.seed);
+  installBend(bend);
   const atmosphere = createAtmosphere();
   const models = await loadModels(atmosphere, onProgress);
   const ground = createGround(world.terrain.seed, atmosphere);
@@ -52,7 +56,7 @@ export const createView = async (
   const effects = createEffects(atmosphere);
   const response = createResponse(models, world.terrain, atmosphere, effects.dot);
   const sky = createSky(scene, atmosphere);
-  const view = createCamera(canvas);
+  const view = createCamera(canvas, bend);
   const overlay = createOverlay();
   const plan = createPlan(atmosphere);
   const faults = createFaultView(world.terrain.seed);
@@ -150,11 +154,28 @@ export const createView = async (
   const pick = (clientX: number, clientY: number): { readonly x: number; readonly z: number } | undefined => {
     aim(clientX, clientY);
     const hit = raycaster.ray.intersectPlane(floor, new Vector3());
-    return hit ? { x: Math.floor(hit.x), z: Math.floor(hit.z) } : undefined;
+    if (!hit) return undefined;
+    const [x, z] = bend.from(hit.x, hit.z);
+    return { x: Math.floor(x), z: Math.floor(z) };
   };
 
   const box = new Box3();
   const corner = new Vector3();
+  const straightened = new Ray();
+  /** The ray as it passes a plot on the square map. Distances along it stay the same. */
+  const straighten = ({ origin, direction }: Ray, lot: Lot): Ray => {
+    const [x, z] = [lot.x + 1, lot.z + 1];
+    const [atX, atZ] = bend.to(x, z);
+    const [east, south] = [bend.to(x + 1, z), bend.to(x, z + 1)];
+    const [a, b, c, d] = [east[0] - atX, south[0] - atX, east[1] - atZ, south[1] - atZ];
+    const size = a * d - b * c;
+    const undo = (u: number, v: number) => [(d * u - b * v) / size, (a * v - c * u) / size] as const;
+    const [ox, oz] = undo(origin.x - atX, origin.z - atZ);
+    const [dx, dz] = undo(direction.x, direction.z);
+    straightened.origin.set(x + ox, origin.y, z + oz);
+    straightened.direction.set(dx, direction.y, dz);
+    return straightened;
+  };
   const heights = new WeakMap<Lot, number>();
   /** The nearest building under a point on the page, or the plot if it is bare. */
   const pickLot = (clientX: number, clientY: number, lots: readonly Lot[]): Lot | undefined => {
@@ -165,8 +186,9 @@ export const createView = async (
       heights.set(lot, height);
       box.min.set(lot.x + 0.08, 0, lot.z + 0.08);
       box.max.set(lot.x + 1.92, height, lot.z + 1.92);
-      const hit = ray.intersectBox(box, corner);
-      const gap = hit ? hit.distanceTo(ray.origin) : Number.POSITIVE_INFINITY;
+      const local = straighten(ray, lot);
+      const hit = local.intersectBox(box, corner);
+      const gap = hit ? hit.distanceTo(local.origin) / local.direction.length() : Number.POSITIVE_INFINITY;
       return gap < (nearest?.gap ?? Number.POSITIVE_INFINITY) ? { lot, gap } : nearest;
     }, undefined)?.lot;
   };
@@ -176,7 +198,8 @@ export const createView = async (
     const offset = view.camera.position.clone().sub(view.controls.target);
     if (high) offset.setY(Math.hypot(offset.x, offset.z) * 0.32);
     offset.setLength(high ? 44 : Math.min(offset.length(), 26));
-    view.controls.target.set(x, 0, z);
+    const [toX, toZ] = bend.to(x, z);
+    view.controls.target.set(toX, 0, toZ);
     view.camera.position.copy(view.controls.target).add(offset);
     view.controls.update();
   };
@@ -200,6 +223,7 @@ export const createView = async (
     setBuilding,
     goTo,
     restore,
+    bend,
     pick,
     pickLot,
     zoom: view.zoom,

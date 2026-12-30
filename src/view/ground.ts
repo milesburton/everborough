@@ -52,6 +52,7 @@ const createLand = (seed: number, atmosphere: Atmosphere): Mesh => {
     weathered(new MeshStandardMaterial({ vertexColors: true, roughness: 1 }), atmosphere, { scorch: true }),
   );
   mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
   return mesh;
 };
 
@@ -107,6 +108,7 @@ const createWater = (seed: number, atmosphere: Atmosphere): Mesh => {
   };
   const mesh = new Mesh(geometry, material);
   mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
   return mesh;
 };
 

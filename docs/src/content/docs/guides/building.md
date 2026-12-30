@@ -10,7 +10,7 @@ runs itself, choose **Build** at the bottom of the screen to join in.
 
 ## Your first town
 
-1. Draw a road out from the town centre.
+1. Draw a road out from the town centre. It follows the lines on the ground, which [curve in many cities](../../reference/maps/#curves).
 2. Zone **Homes** beside it. The coloured bars at the top left show what people want.
 3. Add **Industry** a little way off, because it lowers the value of homes nearby.
 4. Add **Shops** as the population grows.
