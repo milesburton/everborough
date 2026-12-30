@@ -41,11 +41,11 @@ export const createBend = (seed: number): Bend => {
   };
   const isOld = layout === 'old';
   // Two wide sweeps that keep corners square, and waves that wind the streets.
-  const sweep = polar(isOld ? 0.0026 : 0.0036, 1);
-  const swirl = polar(0.00002, 2);
+  const sweep = polar(isOld ? 0.0034 : 0.0046, 1);
+  const swirl = polar(0.000026, 2);
   const pace = [between(0.1, 0.15, 3), between(0.1, 0.15, 4)] as const;
   const start = [roll(5) * 6.28, roll(6) * 6.28] as const;
-  const slope = isOld ? 0.24 : 0.14;
+  const slope = isOld ? 0.31 : 0.2;
   const size = [slope / pace[0], slope / pace[1]] as const;
 
   const to = (x: number, z: number): readonly [number, number] => {
