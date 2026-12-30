@@ -36,6 +36,26 @@ by, and what it is waiting for before it can grow. **Why here** gives the reason
 **Report** lists what each district is short of, how much power, water and bin collection the city uses, how strained the grid is, and why the mayor's latest projects went where they did. Choose any
 line to go there. If you run the city yourself, use it to decide what to build next.
 
+## Overlays
+
+**Overlay** colours the map to show what is going on, and says what the colours mean. Press **M** to switch the last one off and
+on. It always shows the city in clear daylight, so you can read it at night or in a storm.
+
+![The power overlay: orange districts are too far from a substation](../../../assets/overlay.webp)
+
+| Overlay | Shows |
+| --- | --- |
+| Power | Who has power, who is too far from a substation, and who is cut off |
+| Water | Who uses the most. A shortage is shared by everybody |
+| Bin collections | Who is too far from a refuse centre |
+| Streets and crime | How run down each street is, and what has shut |
+| Wealth | How desirable each area is, which decides how large homes and shops can grow |
+| Work nearby, Shops nearby | Where homes are short of jobs or shops |
+| Fire, Police, Hospitals | Who is too far from help |
+
+Blue is good, and orange and red are bad. Grey buildings have nothing to do with that overlay. It stays on while you build, so you can
+place a station where it is needed.
+
 ## Finances
 
 **Finances** shows what the city earns and spends each day. It also shows whether the economy is

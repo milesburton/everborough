@@ -221,7 +221,8 @@ footer a {
   color: #fff;
   font-weight: 700;
 }
-[data-era="wild"] :is(#build-toggle, #report-toggle, #finances-toggle, #disaster, #build, #balance, .demand) {
+[data-era="wild"]
+  :is(#build-toggle, #report-toggle, #finances-toggle, #disaster, #layer, #build, #balance, .demand) {
   display: none;
 }
 #goals-panel {
@@ -382,6 +383,44 @@ dd.bad {
   padding: 5px 14px;
   font-size: 0.86rem;
   text-align: center;
+}
+#legend {
+  position: relative;
+  width: min(560px, 100%);
+  padding: 8px 48px 9px 14px;
+  font-size: 0.86rem;
+}
+#legend h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+#legend-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+#legend-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 3px 0;
+  padding: 0;
+  list-style: none;
+}
+#legend-keys li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#legend-keys i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgb(23 50 74 / 0.35);
+  border-radius: 3px;
+}
+#legend-summary {
+  margin: 0;
+  color: var(--muted);
 }
 #alert:not([hidden]) {
   display: flex;
@@ -548,11 +587,13 @@ dialog button b {
   text-align: center;
 }
 #weather,
-#disaster {
-  width: 112px;
+#disaster,
+#layer {
+  width: 98px;
+  padding-inline: 7px 2px;
 }
 #cities {
-  max-width: 175px;
+  max-width: 150px;
 }
 @media (max-width: 620px) {
   #goals li:nth-child(n + 2) {
@@ -564,6 +605,10 @@ dialog button b {
   .dock:has(#build:not([hidden]))
     .controls
     > :is(select, label, #new-city, #report-toggle, #finances-toggle) {
+    display: none;
+  }
+  /* The legend needs the room, so the panel keeps to its headings. */
+  main:has(#legend:not([hidden])) :is(.stats dl, .demand, #goals-panel, #news) {
     display: none;
   }
   .stats {

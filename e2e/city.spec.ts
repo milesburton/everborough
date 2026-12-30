@@ -62,6 +62,29 @@ test('the city loads, survives a disaster and is there when you come back', asyn
   expect(problems).toEqual([]);
 });
 
+test('overlays colour the map and explain themselves', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  await page.goto('/?seed=42&debug');
+  await ready(page);
+  await expect(page.locator('#legend')).toBeHidden();
+  await page.selectOption('#layer', 'police');
+  await expect(page.locator('#legend-title')).toHaveText('Police', { timeout: 30_000 });
+  await expect(page.locator('#legend-keys li')).toHaveCount(3);
+  await expect(page.locator('#legend-summary')).toContainText('police station');
+
+  // M puts it away and brings the same one back.
+  await page.keyboard.press('m');
+  await expect(page.locator('#legend')).toBeHidden();
+  await page.keyboard.press('m');
+  await expect(page.locator('#legend-title')).toHaveText('Police', { timeout: 30_000 });
+  await page.click('#legend-close');
+  await expect(page.locator('#legend')).toBeHidden();
+  await expect(page.locator('#layer')).toHaveValue('');
+  expect(problems).toEqual([]);
+});
+
 test('a player can draw a road and undo it, even before the first frame', async ({ page }) => {
   // Slow machines can receive a click before anything is drawn. This makes every machine do it.
   await page.addInitScript(() => {

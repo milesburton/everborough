@@ -32,6 +32,17 @@ what you were looking at: see [Saves](../../reference/saves/).
 `src/sim/needs.ts` surveys the districts and turns needs and reasons into words. The mayor, the city report and the hover
 card all use it, so they always agree. `src/ui/describe.ts` builds the hover card.
 
+## Overlays
+
+`src/ui/layers.ts` turns a state into a colour for each plot, a legend and a one-line summary. It uses the same rules as the
+hover card and the city report. `src/view/plan.ts` writes the colours into a small texture, one pixel for each tile, and the shared
+material reads it by position. No models are rebuilt, so switching overlays is instant.
+
+Some overlays compare every building with every other. They are worked out again at most every 0.7 seconds, and less often when
+they are slow.
+
+The colours avoid red against green and were checked for common kinds of colour blindness.
+
 ## Building tools
 
 `src/sim/tools.ts` turns a drag into a proposal: a command, the cells to highlight, the cost and any problem. It is pure,

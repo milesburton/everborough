@@ -18,6 +18,7 @@ import { peopleInTheCold, peopleInTheDark, suppliesOf, UTILITIES, type Utility }
 import { isExtreme, monthOf, temperatureAt, WEATHER_NAMES } from '../sim/weather.ts';
 import type { SavedCity } from '../storage.ts';
 import { amountOf, type Description } from './describe.ts';
+import { LAYER_GROUPS, type LayerId, layerName, type Reading } from './layers.ts';
 
 const MONTHS = [
   'January',
@@ -105,6 +106,7 @@ export interface HudActions {
   readonly openCity: (seed: number) => void;
   readonly goTo: (x: number, z: number) => void;
   readonly zoom: (factor: number) => void;
+  readonly showLayer: (id: LayerId | undefined) => void;
 }
 
 const SPEEDS = [
@@ -213,6 +215,42 @@ export const createHud = (actions: HudActions) => {
     weather.value = '';
     weather.blur();
   });
+  const layer = element<HTMLSelectElement>('layer');
+  layer.append(
+    ...LAYER_GROUPS.map(({ label, layers }) => {
+      const group = document.createElement('optgroup');
+      group.label = label;
+      group.append(...layers.map(([id, name]) => new Option(name, id)));
+      return group;
+    }),
+  );
+  layer.addEventListener('change', () => {
+    actions.showLayer((layer.value || undefined) as LayerId | undefined);
+    layer.blur();
+  });
+  element('legend-close').addEventListener('click', () => actions.showLayer(undefined));
+  const legend = element('legend');
+  /** Shows what the colours on the map mean, or puts the legend away. */
+  const showLegend = (id: LayerId | undefined, reading?: Reading): void => {
+    layer.value = id ?? '';
+    legend.hidden = !id;
+    if (!id || !reading) return;
+    element('legend-title').textContent = layerName(id);
+    if (element('legend-summary').textContent !== reading.summary)
+      element('legend-summary').textContent = reading.summary;
+    if (legend.dataset.layer === id) return;
+    legend.dataset.layer = id;
+    element('legend-keys').replaceChildren(
+      ...reading.keys.map(({ label, colour }) => {
+        const item = document.createElement('li');
+        const swatch = document.createElement('i');
+        swatch.style.background = `#${colour.toString(16).padStart(6, '0')}`;
+        item.append(swatch, label);
+        return item;
+      }),
+    );
+  };
+
   const disaster = element<HTMLSelectElement>('disaster');
   for (const [kind, label] of DISASTERS.map((id) => [id, DISASTER_NAMES[id]] as const))
     disaster.append(new Option(label, kind));
@@ -594,6 +632,7 @@ export const createHud = (actions: HudActions) => {
     askStart,
     showBuild,
     showHint,
+    showLegend,
     setUndo,
     update,
     showSaves,

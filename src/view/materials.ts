@@ -7,7 +7,9 @@ import {
   type Texture,
   Vector3,
 } from 'three';
+import { GRID } from '../config.ts';
 import { MARGIN, PATCH, PATCHES_ACROSS } from '../sim/forest.ts';
+import { planMap } from './plan.ts';
 
 /** Values shared by every material, so weather and time of day touch the whole scene at once. */
 export interface Atmosphere {
@@ -28,6 +30,9 @@ export interface Atmosphere {
   readonly uShake: IUniform<number>;
   /** The woods: red is how scorched each patch is, green how fiercely it burns. */
   readonly uBurn: IUniform<DataTexture>;
+  /** How far an overlay has replaced the usual colours, 0 to 1. */
+  readonly uPlan: IUniform<number>;
+  readonly uPlanMap: IUniform<DataTexture>;
 }
 
 const burnMap = (): DataTexture => {
@@ -56,6 +61,8 @@ export const createAtmosphere = (): Atmosphere => ({
   uPower: { value: 1 },
   uShake: { value: 0 },
   uBurn: { value: burnMap() },
+  uPlan: { value: 0 },
+  uPlanMap: { value: planMap() },
 });
 
 export const NOISE = /* glsl */ `
@@ -109,7 +116,8 @@ ${skins.length > 0 ? 'attribute float skin; varying float vSkin;' : ''}`,
         '#include <common>',
         `#include <common>
         varying vec3 vSpot; varying vec3 vFace;
-        uniform float uTime, uNight, uSnow, uCloud, uWet, uShake, uDry;
+        uniform float uTime, uNight, uSnow, uCloud, uWet, uShake, uDry, uPlan;
+        uniform sampler2D uPlanMap;
         ${scorch ? 'uniform sampler2D uBurn;' : ''}
         ${skins.length > 0 ? 'varying float vSkin;' : ''}
         ${skins.map((_, i) => `uniform sampler2D skin${i};`).join(' ')}
@@ -154,7 +162,13 @@ ${skins.length > 0 ? 'attribute float skin; varying float vSkin;' : ''}`,
         glow = burn.g * smoothstep(.5, .82, ember);`
             : ''
         }
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .94, 1.), uSnow * smoothstep(.5, .85, up) * (.75 + .25 * n21(vSpot.xz * 3.)));`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .94, 1.), uSnow * smoothstep(.5, .85, up) * (.75 + .25 * n21(vSpot.xz * 3.)));
+        // An overlay turns the scene to pale grey and colours each plot, keeping enough shade to read shapes by.
+        vec2 tile = vSpot.xz / ${GRID.toFixed(1)};
+        vec4 mark = texture2D(uPlanMap, tile) * step(0., min(tile.x, tile.y)) * step(max(tile.x, tile.y), 1.);
+        float shade = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.3 + .4 * shade), mark.rgb * (.8 + .4 * shade), step(.5, mark.a)), uPlan);
+        glow *= 1. - uPlan;`,
       )
       .replace(
         '#include <emissivemap_fragment>',

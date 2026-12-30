@@ -19,10 +19,7 @@ description: What is done and what could come next.
 12. Varied maps and street plans, and a fixed test map
 13. Power, water and refuse, with bills to pay for them
 14. Extreme weather, and a power grid that can collapse
-
-## Next
-
-- Showing land value, demand and emergency cover on the map
+15. Overlays for power, crime, wealth, work and emergency cover
 
 ## Later
 

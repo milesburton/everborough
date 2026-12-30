@@ -80,6 +80,12 @@
       </section>
 
       <div class="dock">
+      <section class="panel" id="legend" aria-labelledby="legend-title" hidden>
+        <h2 id="legend-title">Overlay</h2>
+        <button type="button" id="legend-close" aria-label="Close the overlay">×</button>
+        <ul id="legend-keys"></ul>
+        <p id="legend-summary"></p>
+      </section>
       <section class="panel" id="alert" aria-label="Emergency" hidden>
         <span id="alert-text"></span>
         <button type="button" id="alert-go">Show me</button>
@@ -103,6 +109,7 @@
           <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
           <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
         </fieldset>
+        <select id="layer" aria-label="Show an overlay on the map" title="Colour the map by power, crime, wealth and more (key M)"><option value="">Overlay…</option></select>
         <select id="weather" aria-label="Change the weather"><option value="">Weather…</option></select>
         <select id="disaster" aria-label="Start a disaster"><option value="">Disaster…</option></select>
         <label title="Let disasters strike by themselves"><input type="checkbox" id="disasters-on" aria-label="Random disasters" /> Random</label>

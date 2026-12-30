@@ -21,6 +21,7 @@ import { createFaultView } from './fault.ts';
 import { createGround } from './ground.ts';
 import { createAtmosphere } from './materials.ts';
 import { createOverlay } from './overlay.ts';
+import { createPlan } from './plan.ts';
 import { createResponse } from './response.ts';
 import { createSky } from './sky.ts';
 import { createStreets } from './streets.ts';
@@ -53,6 +54,7 @@ export const createView = async (
   const sky = createSky(scene, atmosphere);
   const view = createCamera(canvas);
   const overlay = createOverlay();
+  const plan = createPlan(atmosphere);
   const faults = createFaultView(world.terrain.seed);
   scene.add(
     ground.group,
@@ -105,10 +107,23 @@ export const createView = async (
       : 1;
     faults.update(state, ahead);
     const smoke = Math.min(1, state.blazes.length / 20);
-    sky.update(hour, state.weather, view.controls.target, distance, dt, calm.matches ? 0 : flash, smoke, {
-      cold: coldness(state),
-      dry: Math.min(1, heatOf(state) * 0.4 + dryness(state)),
-    });
+    plan.update(dt, calm.matches);
+    // Overlays are read by daylight in clear air, whatever it is like outside.
+    const isPlan = plan.isOn();
+    const weather = isPlan ? { ...state.weather, kind: 'clear' as const } : state.weather;
+    sky.update(
+      isPlan ? 11 : hour,
+      weather,
+      view.controls.target,
+      distance,
+      dt,
+      calm.matches || isPlan ? 0 : flash,
+      isPlan ? 0 : smoke,
+      {
+        cold: coldness(state),
+        dry: Math.min(1, heatOf(state) * 0.4 + dryness(state)),
+      },
+    );
     // The shake moves only this frame, so it never drifts the camera.
     const still = view.camera.position.clone();
     const wobble = shake * Math.min(0.5, distance * 0.012);
@@ -181,6 +196,7 @@ export const createView = async (
   return {
     render,
     overlay,
+    paint: plan.paint,
     setBuilding,
     goTo,
     restore,

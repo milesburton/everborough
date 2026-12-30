@@ -35,7 +35,7 @@ For a fire station, police station, hospital, refuse centre or substation, the p
 shows where they are needed.
 
 The preview shows what will be built and what it costs before you let go. Red means it cannot be done, and the message
-says why.
+says why. An [overlay](../../guides/exploring/#overlays) shows which streets are too far from a service.
 
 - **Escape** puts the tool away.
 - **Undo**, or Ctrl+Z, takes back building work for a full refund until someone moves in. It cannot bring back what you

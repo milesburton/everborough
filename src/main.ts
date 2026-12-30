@@ -2,7 +2,7 @@ import './style.css';
 import { GRID } from './config.ts';
 import { advance, createCity, createTown, createWorld, tick } from './sim/city.ts';
 import { applyCommand } from './sim/commands.ts';
-import { isEnding } from './sim/eras.ts';
+import { isEnding, isWilderness } from './sim/eras.ts';
 import { openGoals } from './sim/goals.ts';
 import { newSeed, TEST_SEED } from './sim/landscape.ts';
 import { needsOf, needText, surveyDistricts } from './sim/needs.ts';
@@ -11,6 +11,7 @@ import { createSaves, MAX_CITIES } from './storage.ts';
 import { createBuilder } from './ui/builder.ts';
 import { describeLot } from './ui/describe.ts';
 import { createHud, type Start } from './ui/hud.ts';
+import { type LayerId, readLayer } from './ui/layers.ts';
 import { createToolbar } from './ui/toolbar.ts';
 import { createView } from './view/scene.ts';
 
@@ -111,7 +112,37 @@ const hud = createHud({
     view?.goTo(x, z, high);
   },
   zoom: (factor) => view?.zoom(factor),
+  showLayer: (id) => showLayer(id),
 });
+
+let layer: LayerId | undefined;
+let lastLayer: LayerId = 'power';
+/** When the overlay should next be worked out. */
+let layerDue = 0;
+let layerFor: CityState | undefined;
+const showLayer = (id: LayerId | undefined): void => {
+  layer = id;
+  if (id) lastLayer = id;
+  layerDue = 0;
+  layerFor = undefined;
+  if (id) return;
+  view?.paint([], undefined);
+  hud.showLegend(undefined);
+};
+/** Keeps the overlay up to date. The slower it is to work out, the less often that happens. */
+const refreshLayer = (now: number): void => {
+  if (layer && isWilderness(state)) showLayer(undefined);
+  if (!layer || now < layerDue || layerFor === state) return;
+  const began = performance.now();
+  const reading = readLayer(state, layer);
+  view?.paint(
+    state.lots,
+    reading.marks.map((mark) => (mark === undefined ? undefined : reading.keys[mark]?.colour)),
+  );
+  hud.showLegend(layer, reading);
+  layerFor = state;
+  layerDue = now + Math.max(700, (performance.now() - began) * 60);
+};
 setInterval(save, 10_000);
 window.addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => {
@@ -203,6 +234,7 @@ const start = async (): Promise<void> => {
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Escape') builder?.use(undefined);
+    if (event.code === 'KeyM' && !isWilderness(state)) showLayer(layer ? undefined : lastLayer);
     const shortcut = toolbar.forKey(event.key);
     if (shortcut) {
       hud.showBuild(true);
@@ -234,6 +266,7 @@ const start = async (): Promise<void> => {
           progress: goal.progress(state),
         })),
       );
+      refreshLayer(now);
       setProgress(state);
       hud.updateFinances(state);
     }
