@@ -115,7 +115,9 @@ const convertToService = (state: CityState, id: number, service: Service, why: R
   if (!free) return { problem: 'That plot is not available', cost: serviceCost(service) };
   return pay(state, serviceCost(service), {
     lots: state.lots.map((other) =>
-      other === lot ? { ...lot, ...station(service, state.day), why } : other,
+      other === lot
+        ? createLot(state, lot, lot.id, 'service', { ...station(service, state.day), why })
+        : other,
     ),
   });
 };

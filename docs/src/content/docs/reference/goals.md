@@ -15,6 +15,7 @@ Reaching one pays its reward and the next appears.
 | Police cover for 80% of residents | £1,000 |
 | Hospital cover for 80% of residents | £1,500 |
 | 1,000 people | £2,500 |
+| Your own power, water and refuse plants | £3,000 |
 | Industry employing 500 people | £2,000 |
 | Rebuild 5 buildings after disasters | £3,000 |
 | 3,000 people | £3,000 |
@@ -35,7 +36,11 @@ Fire stations are always available. Others can be placed once the town has ever 
 | --- | --- |
 | Police station | 250 |
 | Hospital | 400 |
+| Refuse centre | 400 |
+| Water works | 600 |
+| Power station and substation | 800 |
 | Army base | 1,200 |
+| Wind and solar farm | 1,500 |
 | Air base | 2,500 |
 
 They stay available if the population falls. The goals are in `src/sim/goals.ts`.

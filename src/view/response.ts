@@ -20,7 +20,7 @@ import { drive, FLEETS, flies, SPEED, targetSpot } from '../sim/response.ts';
 import { heightAt, type Terrain } from '../sim/terrain.ts';
 import type { CityState, Lot, Unit, UnitKind } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
-import { PAD } from './catalog.ts';
+import { FARM_TURBINE, PAD } from './catalog.ts';
 import { BRIDGE_RISE, onLot, turnFor } from './city.ts';
 import { createInstances, type Placement } from './instances.ts';
 import type { Atmosphere } from './materials.ts';
@@ -439,6 +439,23 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
         turn,
         spin: still || steady ? i : time * (1.3 + hash(i, 934) * 0.5) + i,
         scale: TURBINE_SCALE,
+      });
+    }
+
+    for (const farm of state.lots) {
+      if (farm.service !== 'solar' || farm.status !== 'active') continue;
+      const { scale } = FARM_TURBINE;
+      const at = onLot(farm, FARM_TURBINE.x, FARM_TURBINE.z);
+      const turn = 0.5 + hash(farm.id, 933) * 0.5;
+      placements.push({ model: 'response/turbine', ...at, y: 0, turn, scale });
+      placements.push({
+        model: 'response/turbine-blades',
+        x: at.x + Math.cos(turn) * HUB.x * scale,
+        y: HUB.y * scale,
+        z: at.z - Math.sin(turn) * HUB.x * scale,
+        turn,
+        spin: still || steady ? farm.id : time * 1.8 + farm.id,
+        scale,
       });
     }
 

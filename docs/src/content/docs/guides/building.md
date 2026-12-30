@@ -1,6 +1,6 @@
 ---
 title: Building the city
-description: Drawing roads, zoning land and placing emergency services.
+description: Drawing roads, zoning land and placing services.
 ---
 
 Choose **New city**, then **Build it yourself** for a town centre, £12,000 and nobody else in charge. In a city that
@@ -15,6 +15,8 @@ runs itself, choose **Build** at the bottom of the screen to join in.
 3. Add **Industry** a little way off, because it lowers the value of homes nearby.
 4. Add **Shops** as the population grows.
 5. Place a **Fire** station early. Accidental fires begin above 400 people, and disasters above 1,200.
+6. From about 1,200 people, start on your own [power, water and refuse](../../reference/utilities/). The region only covers a
+   small town.
 
 You mark out land and the city builds on it when there is demand, so nothing appears if a bar is empty or faded.
 
@@ -26,9 +28,10 @@ You mark out land and the city builds on it when there is demand, so nothing app
 | 2 | Road | Drag. It turns one corner if needed | £10 a tile, £60 over water |
 | 3 to 6 | Homes, Shops, Industry, Park | Drag over land beside a road, or click for one plot | £25 a plot |
 | 7 to 0, and − | Fire, Police, Hospital, Army, Air base | Click beside a road. Some need a larger town: see [Goals](../../reference/goals/) | £600 |
+| | Refuse, Water, Power, Substation, Solar | Click beside a road. See [Power, water and refuse](../../reference/utilities/) | £400 to £2,500 |
 | = | Demolish | Drag over anything | £20 a building, £2 a road tile. Vacant plots are free |
 
-For a fire station, police station or hospital, the preview also shows how many more residents it would protect. **Report**
+For a fire station, police station, hospital, refuse centre or substation, the preview also shows how many more residents it would protect. **Report**
 shows where they are needed.
 
 The preview shows what will be built and what it costs before you let go. Red means it cannot be done, and the message

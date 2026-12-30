@@ -24,9 +24,10 @@ server: everything runs in your browser and is saved there.
 - A story in seven eras, from village to wilderness and back again: see [The story](./reference/story/)
 - Goals with rewards, and services that open up as the town grows
 - Wildfires, earthquakes and meteors, met by fire, police, ambulance, army and air force crews
+- Power, water and refuse plants, with bills, and blackouts when there is not enough
 - Several cities saved in your browser, reopened exactly as you left them
 - Day and night, traffic, street lamps and lit windows
-- Tools to draw roads, zone land, place emergency services and demolish
+- Tools to draw roads, zone land, place services and plants, and demolish
 - Moving, zooming and turning the view, and clicking a plot to see what is there
 
 ## Two ways to start

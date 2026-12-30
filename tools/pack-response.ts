@@ -202,6 +202,7 @@ const models: Readonly<Record<string, Mesh>> = {
   'bomber-propeller': bomberPart('propeller'),
   'tent-small': neutral(await plainModel('tent_smallOpen')),
   'tent-large': neutral(await plainModel('tent_detailedClosed')),
+  generator: grey(await plainModel('machine_generatorLarge')),
   dumpster: centre(await kenney('/dumpster.glb', keep)),
   box: neutral(centre(await kenney('/box.glb', keep))),
   tyre: centre(await kenney('/debris-tire.glb', keep)),

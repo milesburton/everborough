@@ -26,3 +26,5 @@ first, then drops the one you have not opened for longest.
 `src/storage.ts` stores each city under `city-v2:<seed>`, with a list under `cities-v2`. `src/sim/save.ts` checks a
 save and upgrades older versions. When `CityState` changes shape, raise `version` and extend `upgrade`, so existing
 cities keep working.
+
+Cities saved before [power, water and refuse](../../reference/utilities/) existed get two years of help from the region.

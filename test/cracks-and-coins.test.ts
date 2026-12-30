@@ -89,7 +89,10 @@ describe('the crack', () => {
 describe('taxes', () => {
   it('bring in more when higher, but dampen demand', () => {
     const at = (rate: number) => applyCommand(city, world.terrain, { type: 'setTax', rate });
-    expect(budgetOf(at(15)).tax).toBeCloseTo(budgetOf(at(5)).tax * 3);
+    expect(budgetOf(at(10)).tax).toBeCloseTo(budgetOf(at(5)).tax * 2);
+    // Above the usual rate, some of it is dodged.
+    expect(budgetOf(at(15)).tax).toBeGreaterThan(budgetOf(at(10)).tax);
+    expect(budgetOf(at(15)).tax).toBeLessThan(budgetOf(at(10)).tax * 1.5);
     expect(at(99).taxRate).toBe(TAX.highest);
     expect(at(-3).taxRate).toBe(TAX.lowest);
     expect(taxEffect(5)).toBeGreaterThan(0);
@@ -98,8 +101,10 @@ describe('taxes', () => {
   });
 
   it('add up to the daily balance', () => {
-    const { total, tax, grant, ...costs } = budgetOf(city);
-    expect(total).toBeCloseTo(tax + grant - Object.values(costs).reduce((sum, cost) => sum + cost, 0));
+    const { total, tax, grant, bills, ...costs } = budgetOf(city);
+    expect(total).toBeCloseTo(
+      tax + grant + bills - Object.values(costs).reduce((sum, cost) => sum + cost, 0),
+    );
     expect(dailyBalance(city)).toBe(total);
   });
 });

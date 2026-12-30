@@ -2,6 +2,7 @@ import { Color, Group } from 'three';
 import { GRID } from '../config.ts';
 import { takesRoot } from '../sim/eras.ts';
 import { hasTree, MARGIN, patchAt, REGROWTH } from '../sim/forest.ts';
+import { districtOf } from '../sim/needs.ts';
 import { clamp, hash, pick } from '../sim/random.ts';
 import { cellIndex, heightAt, inGrid, type Terrain } from '../sim/terrain.ts';
 import type { CityState, Facing, Lot, LotSite } from '../sim/types.ts';
@@ -38,6 +39,7 @@ const buildingTint = (lot: Lot, part: Part, paint: number): number => {
   if (lot.status === 'ruined') return 0x6b625a;
   // Shutters down and lights out.
   if (lot.shut && part.structure) return 0xbdb6ae;
+  if (lot.dark && part.structure) return 0xa4a5b4;
   if (lot.status === 'burning') return charred(lot.damage ?? 0);
   if (lot.status === 'abandoned')
     return shade
@@ -175,11 +177,16 @@ const roadPlacements = (
   }
 };
 
-export const lampPositions = (roads: readonly number[]): readonly (readonly [number, number])[] => {
+export const lampPositions = (
+  roads: readonly number[],
+  /** Districts with their power cut. */
+  dark: ReadonlySet<number> = new Set(),
+): readonly (readonly [number, number])[] => {
   const network = new Set(roads);
   return roads
     .filter((cell) => cell % 3 === 0 && tileFor(openings(network, cell)).model === 'roads/road-straight')
-    .map((cell) => [(cell % GRID) + 0.5, Math.floor(cell / GRID) + 0.5]);
+    .map((cell) => [(cell % GRID) + 0.5, Math.floor(cell / GRID) + 0.5] as const)
+    .filter(([x, z]) => dark.size === 0 || !dark.has(districtOf({ x, z })));
 };
 
 const LOWLAND: readonly ModelId[] = [

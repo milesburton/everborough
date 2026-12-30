@@ -42,9 +42,19 @@ beforeAll(() => {
 }, 30_000);
 
 describe('services', () => {
-  it('the mayor builds every service as the city grows', () => {
+  it('the mayor builds every service the city needs as it grows', () => {
     const built = new Set(calm.lots.flatMap((lot) => (lot.service ? [lot.service] : [])));
-    expect([...built].sort()).toEqual(['airbase', 'army', 'fire', 'hospital', 'police']);
+    expect([...built].sort()).toEqual([
+      'airbase',
+      'army',
+      'fire',
+      'hospital',
+      'police',
+      'power',
+      'refuse',
+      'substation',
+      'water',
+    ]);
   });
 
   it('charges for a station and will not build one on a station', () => {

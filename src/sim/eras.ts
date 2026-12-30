@@ -105,7 +105,7 @@ export const eraHint = (state: CityState): string => {
 /** How likely an older building is to be replaced by a cleaner one today. */
 export const greening = (state: CityState, lot: Lot): number => {
   if (lot.green || (state.era !== 'clean' && state.era !== 'launch')) return 0;
-  return lot.zone === 'industrial'
+  return lot.zone === 'industrial' || lot.service === 'power'
     ? 0.0011
     : lot.zone === 'residential' || lot.zone === 'commercial'
       ? 0.00022

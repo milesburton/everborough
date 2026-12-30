@@ -28,9 +28,22 @@ export const COST = {
   clearRoad: 2,
   service: 600,
   launch: 20_000,
+  power: 2500,
+  solar: 1500,
+  substation: 400,
+  water: 1500,
+  refuse: 1000,
 } as const;
 
-export const serviceCost = (service: Service): number => (service === 'launch' ? COST.launch : COST.service);
+export const serviceCost = (service: Service): number =>
+  service in COST ? COST[service as keyof typeof COST] : COST.service;
+
+/** How much a neighbour lowers land value, by smoke, noise or smell. */
+const nuisance = ({ zone, service, green }: Lot): number => {
+  if (service === 'refuse') return 0.12;
+  if (green) return 0;
+  return zone === 'industrial' ? 0.05 : service === 'power' ? 0.15 : 0;
+};
 
 export const capacity = (lot: Lot): number =>
   !lot.shut && (lot.status === 'active' || lot.status === 'burning')
@@ -74,8 +87,10 @@ export const landValue = (seed: number, lot: Lot, lots: readonly Lot[], populati
       ? 0
       : Math.min(
           0.35,
-          lots.filter((o) => o.zone === 'industrial' && !o.green && Math.hypot(o.x - lot.x, o.z - lot.z) < 6)
-            .length * 0.05,
+          lots.reduce((sum, o) => {
+            const harm = nuisance(o);
+            return harm > 0 && Math.hypot(o.x - lot.x, o.z - lot.z) < 6 ? sum + harm : sum;
+          }, 0),
         );
   return clamp(centrality * size * 1.25 + riverside + parks - smoke, 0, 1.6);
 };

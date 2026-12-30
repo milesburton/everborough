@@ -17,11 +17,11 @@ description: What is done and what could come next.
 10. Water bombers
 11. Good and bad years, and streets that decline when money runs out
 12. Varied maps and street plans, and a fixed test map
+13. Power, water and refuse, with bills to pay for them
 
 ## Next
 
-- Power, water and refuse, with bills to pay for them
-- Extreme weather that strains them: deep cold, heatwaves, storms, floods and drought
+- Extreme weather that strains power and water: deep cold, heatwaves, storms, floods and drought
 - Showing land value, demand and emergency cover on the map
 
 ## Later

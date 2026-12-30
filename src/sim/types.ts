@@ -1,5 +1,16 @@
 export type Zone = 'residential' | 'commercial' | 'industrial' | 'park' | 'service';
-export type Service = 'fire' | 'hospital' | 'police' | 'army' | 'airbase' | 'launch';
+export type Service =
+  | 'fire'
+  | 'hospital'
+  | 'police'
+  | 'army'
+  | 'airbase'
+  | 'launch'
+  | 'power'
+  | 'solar'
+  | 'substation'
+  | 'water'
+  | 'refuse';
 export type LotStatus = 'empty' | 'building' | 'active' | 'burning' | 'ruined' | 'abandoned';
 export type Era = 'village' | 'town' | 'city' | 'clean' | 'launch' | 'departure' | 'wild';
 /** Which side of the lot meets the road. */
@@ -20,6 +31,10 @@ export interface Reason {
     | 'park'
     | 'bridge'
     | 'launch'
+    | 'power'
+    | 'substation'
+    | 'water'
+    | 'refuse'
     | 'player'
     | 'founding';
   readonly people?: number;
@@ -61,8 +76,10 @@ export interface Lot extends LotSite {
   readonly damage?: number;
   /** People waiting to be rescued from the rubble. */
   readonly trapped?: number;
-  /** A shop that has closed because the area is run down. */
+  /** Closed or empty, because the area is run down or taxes are too high. */
   readonly shut?: true;
+  /** Without power today. */
+  readonly dark?: true;
 }
 
 export type UnitKind =
@@ -227,6 +244,8 @@ export interface CityState {
   readonly care: number;
   /** How far street services have fallen behind, 0 to 1. */
   readonly neglect: number;
+  /** Until this day the region covers any shortage of power, water and refuse collection. */
+  readonly grace: number;
   /** The day of the last emergency grant. */
   readonly rescued?: number;
   /** Goals met, by id. */

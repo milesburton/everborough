@@ -1,8 +1,9 @@
 import { isEnding } from './eras.ts';
-import { cityScale, economyAt } from './finance.ts';
+import { cityScale, drivenAway, economyAt } from './finance.ts';
 import { covers, districtOf, stationsOf } from './needs.ts';
 import { clamp, hash } from './random.ts';
 import type { CityState, Lot } from './types.ts';
+import { hardship } from './utilities.ts';
 
 /** Street services: cleaning, shelters and neighbourhood policing. Percent of what a city usually spends. */
 export const CARE = { lowest: 0, usual: 100, highest: 150, step: 25 } as const;
@@ -22,7 +23,7 @@ export const neglectAhead = (state: CityState, paid: number): number => {
   const slump = clamp((1 - economyAt(state)) * 4, 0, 1);
   const pressure = 0.7 + 0.6 * jobless(state) + 0.22 * slump;
   const eased = 0.62 * (state.care / CARE.usual) * paid;
-  return clamp((pressure - eased) * cityScale(state.population), 0, 1);
+  return clamp((pressure - eased + hardship(state)) * cityScale(state.population), 0, 1);
 };
 
 /** Moves neglect on by a day. `paid` is the share of today's bills the city could cover. */
@@ -74,12 +75,20 @@ export const crimeScenes = (state: CityState): readonly Lot[] => {
 const SHUT_ABOVE = 0.42;
 const REOPEN_BELOW = 0.3;
 
-/** Shops give up in run-down areas, and come back once things improve. */
-export const shopToday = (state: CityState, lot: Lot): Lot => {
-  if (lot.zone !== 'commercial') return lot;
+/** Whether high taxes have made whoever is here want to leave. The same places go each time. */
+export const isPricedOut = (state: CityState, lot: Lot): boolean =>
+  hash(state.seed, lot.id, 944) < drivenAway(state);
+
+/**
+ * Homes and businesses empty when taxes are high, and shops also give up in run-down areas.
+ * They come back once things improve.
+ */
+export const occupancyToday = (state: CityState, lot: Lot): Lot => {
+  if (lot.zone === 'park' || lot.zone === 'service') return lot;
   const roll = hash(state.seed, state.day, lot.id, 943);
   if (roll > 0.012) return lot;
-  const squalor = squalorAt(state, lot);
+  if (isPricedOut(state, lot)) return lot.shut || roll > 0.004 ? lot : { ...lot, shut: true };
+  const squalor = lot.zone === 'commercial' ? squalorAt(state, lot) : 0;
   if (lot.shut) {
     if (squalor > REOPEN_BELOW) return lot;
     const { shut: _, ...open } = lot;
@@ -88,8 +97,12 @@ export const shopToday = (state: CityState, lot: Lot): Lot => {
   return squalor > SHUT_ABOVE && roll < (squalor - SHUT_ABOVE) * 0.004 ? { ...lot, shut: true } : lot;
 };
 
+const shutIn = (lots: readonly Lot[], test: (lot: Lot) => boolean): number =>
+  lots.reduce((n, lot) => (lot.shut && test(lot) ? n + 1 : n), 0);
 export const shutShops = ({ lots }: Pick<CityState, 'lots'>): number =>
-  lots.reduce((n, lot) => (lot.shut ? n + 1 : n), 0);
+  shutIn(lots, (lot) => lot.zone !== 'residential');
+export const emptyHomes = ({ lots }: Pick<CityState, 'lots'>): number =>
+  shutIn(lots, (lot) => lot.zone === 'residential');
 
 export const STREET_WORDS = [
   'Clean and safe',

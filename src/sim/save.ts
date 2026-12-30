@@ -1,7 +1,12 @@
+import { isEnding } from './eras.ts';
 import { TAX } from './finance.ts';
 import { GOALS, isMet } from './goals.ts';
 import { CARE } from './streets.ts';
 import type { CityState } from './types.ts';
+import { GRACE_DAYS } from './utilities.ts';
+
+const GRACE_NEWS =
+  'Cities now need power, water and refuse plants. The region will cover you for two years while you build them.';
 
 export const serialise = (state: CityState): string => JSON.stringify(state);
 
@@ -22,6 +27,8 @@ const upgrade = (data: Omit<CityState, 'version'> & { readonly version: number }
     loans: data.loans ?? [],
     care: data.care ?? CARE.usual,
     neglect: data.neglect ?? 0,
+    // A city built before utilities gets time to catch up.
+    grace: data.grace ?? data.day + GRACE_DAYS,
     blazes: data.blazes ?? [],
     scorched: data.scorched ?? [],
     peak: data.peak ?? data.population,
@@ -29,9 +36,12 @@ const upgrade = (data: Omit<CityState, 'version'> & { readonly version: number }
     tally: data.tally ?? { rescued: 0, saved: 0, lost: 0, rebuilt: 0 },
   };
   // A city from before goals existed has already done these, so they are not paid for again.
-  return data.goals
+  const kept = data.goals
     ? city
     : { ...city, goals: GOALS.filter((goal) => isMet(goal, city)).map(({ id }) => id) };
+  return data.grace === undefined && city.population > 1000 && !isEnding(city)
+    ? { ...kept, news: [{ day: city.day, text: GRACE_NEWS }, ...city.news].slice(0, 40) }
+    : kept;
 };
 
 /** Reads a save. Anything unreadable or from an unknown version is ignored. */

@@ -5,8 +5,9 @@ import { hasRoad } from './lots.ts';
 import { appeal } from './needs.ts';
 import { clamp, hash } from './random.ts';
 import { crewsAt } from './response.ts';
-import { shopToday } from './streets.ts';
+import { occupancyToday } from './streets.ts';
 import type { Cause, CityState, Lot } from './types.ts';
+import { suppliesOf } from './utilities.ts';
 import { damageTo } from './weather.ts';
 import { dampness } from './wildfire.ts';
 
@@ -17,7 +18,16 @@ const DATED_DAYS = 900;
 const CLEARING_DAYS = 160;
 
 const startBuilding = (lot: Lot, level: number, state: CityState, work?: Lot['work']): Lot => {
-  const { cause: _, heat: __, damage: ___, trapped: ____, work: _____, shut: ______, ...rest } = lot;
+  const {
+    cause: _,
+    heat: __,
+    damage: ___,
+    trapped: ____,
+    work: _____,
+    shut: ______,
+    dark: _______,
+    ...rest
+  } = lot;
   return {
     ...rest,
     level,
@@ -31,7 +41,7 @@ const startBuilding = (lot: Lot, level: number, state: CityState, work?: Lot['wo
 
 /** Everyone has gone. The building stands empty until it falls. */
 const abandon = (state: CityState, lot: Lot): Lot => {
-  const { cause: _, heat: __, damage: ___, trapped: ____, shut: _____, ...rest } = lot;
+  const { cause: _, heat: __, damage: ___, trapped: ____, shut: _____, dark: ______, ...rest } = lot;
   return { ...rest, status: 'abandoned', progress: lot.status === 'ruined' ? 0.6 : 0, since: state.day };
 };
 
@@ -46,7 +56,10 @@ const wantedBy = (state: CityState, lot: Lot): number =>
   lot.zone === 'park' || lot.zone === 'service' ? 1 : state.demand[lot.zone];
 
 const burn = (state: CityState, lot: Lot): Lot => {
-  const water = crewsAt(state.units, lot, 'engine') * 0.15 + crewsAt(state.units, lot, 'helicopter') * 0.2;
+  // Hydrants run low when the water works cannot keep up.
+  const pressure = 1 - suppliesOf(state).water.short * 0.7;
+  const water =
+    crewsAt(state.units, lot, 'engine') * 0.15 * pressure + crewsAt(state.units, lot, 'helicopter') * 0.2;
   const heat = clamp((lot.heat ?? 0) + 0.045 * dampness(state) - 0.02 * (1 - dampness(state)) - water, 0, 1);
   const damage = (lot.damage ?? 0) + heat * 0.032;
   if (damage >= 1) return wreck(state, lot, lot.cause ?? 'fire');
@@ -107,9 +120,17 @@ export const growLot = (
     case 'active': {
       if (isEnding(state)) return lot;
       const cleaner = greening(state, lot);
-      if (cleaner > 0 && hash(state.seed, state.day, lot.id, 404) < cleaner)
+      // Power stations change over without going dark.
+      if (
+        lot.service === 'power' &&
+        !lot.green &&
+        cleaner > 0 &&
+        hash(state.seed, state.day, lot.id, 404) < cleaner
+      )
+        return { ...lot, green: true, work: 'greened', since: state.day };
+      if (lot.zone !== 'service' && cleaner > 0 && hash(state.seed, state.day, lot.id, 404) < cleaner)
         return { ...startBuilding(lot, lot.level, state, 'greened'), green: true };
-      const trading = shopToday(state, lot);
+      const trading = occupancyToday(state, lot);
       if (trading !== lot || lot.shut) return trading;
       const next = lot.level + 1;
       const settled = state.day - lot.since > SETTLED_DAYS;

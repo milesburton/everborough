@@ -127,6 +127,10 @@ ${skins.length > 0 ? 'attribute float skin; varying float vSkin;' : ''}`,
             ? `float glass = smoothstep(.3, .5, 1. - diffuseColor.r / max(diffuseColor.b, .001)) * smoothstep(.3, .42, diffuseColor.b) * (1. - smoothstep(.3, .6, abs(up)));
         vec3 room = floor(vSpot * vec3(3.1, 2.45, 3.1) + .13);
         float lit = h21(room.xz + room.y * 7.7);
+        #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_COLOR_ALPHA )
+          // Shut and unpowered buildings are tinted darker, and their windows stay unlit.
+          lit *= step(.62, vColor.g);
+        #endif
         glow = glass * step(uShake * 1.3 * h21(room.xy + floor(uTime * 7.)), lit * .8) * step(.5, lit) * (.45 + .55 * fract(lit * 9.));`
             : ''
         }

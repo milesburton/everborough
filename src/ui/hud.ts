@@ -3,11 +3,20 @@ import { DISASTER_NAMES, DISASTERS } from '../sim/disasters.ts';
 import { ERA_NAMES, eraHint, isWilderness } from '../sim/eras.ts';
 import { budgetOf, cityScale, dailyBalance, economyAt, LOANS, MAX_LOANS } from '../sim/finance.ts';
 import { TEST_SEED } from '../sim/landscape.ts';
-import { crimeScenes, homelessIn, jobless, STREET_WORDS, shutShops, streetLevel } from '../sim/streets.ts';
+import {
+  crimeScenes,
+  emptyHomes,
+  homelessIn,
+  jobless,
+  STREET_WORDS,
+  shutShops,
+  streetLevel,
+} from '../sim/streets.ts';
 import type { CityState, DisasterKind, WeatherKind } from '../sim/types.ts';
+import { peopleInTheDark, suppliesOf, UTILITIES, type Utility } from '../sim/utilities.ts';
 import { monthOf, WEATHER_NAMES } from '../sim/weather.ts';
 import type { SavedCity } from '../storage.ts';
-import type { Description } from './describe.ts';
+import { amountOf, type Description } from './describe.ts';
 
 const MONTHS = [
   'January',
@@ -25,6 +34,13 @@ const MONTHS = [
 ];
 export const dateText = (day: number): string => `${MONTHS[monthOf(day)]}, year ${Math.floor(day / 360) + 1}`;
 
+/** A power cut, when nothing worse is happening. */
+const blackout = (state: CityState) => {
+  const dark = state.lots.find((lot) => lot.dark);
+  const text = `Power cuts · ${peopleInTheDark(state).toLocaleString('en-GB')} people without power`;
+  return dark && { text, x: dark.x + 1, z: dark.z + 1 };
+};
+
 /** A one-line summary of any emergency, and where to look. */
 export const alertFor = (
   state: CityState,
@@ -36,7 +52,7 @@ export const alertFor = (
   const lot = fires[0] ?? ruins[0];
   const gap = broken[0] && { x: broken[0].cell % GRID, z: Math.floor(broken[0].cell / GRID) };
   const spot = disaster ?? weather.funnel ?? (lot ? { x: lot.x + 1, z: lot.z + 1 } : gap);
-  if (!spot) return undefined;
+  if (!spot) return blackout(state);
   const title = disaster
     ? `${disaster.magnitude ? `Magnitude ${disaster.magnitude} ` : ''}${disaster.magnitude ? DISASTER_NAMES[disaster.kind].toLowerCase() : DISASTER_NAMES[disaster.kind]}`
     : weather.funnel
@@ -111,13 +127,42 @@ const economyText = (state: CityState): string => {
     : `A bad year: tax income is down ${-change}%.`;
 };
 
+const UTILITY_NAMES: Readonly<Record<Utility, string>> = {
+  power: 'Power',
+  water: 'Water',
+  refuse: 'Bin collections',
+};
+const supplyRows = (state: CityState): readonly (readonly [string, string])[] =>
+  UTILITIES.map((utility) => {
+    const { need, own, region, short } = suppliesOf(state)[utility];
+    const needed = amountOf(utility, need).replace(/ \D+$/, '');
+    const verdict =
+      short > 0 ? `, ${Math.ceil(short * 100)}% short` : own + region < need ? ', buying in' : '';
+    return [UTILITY_NAMES[utility], `${needed} of ${amountOf(utility, own + region)}${verdict}`];
+  });
+/** The worst of the three, in a word or two. */
+const supplyWord = (state: CityState): { readonly text: string; readonly isShort: boolean } => {
+  const supplies = suppliesOf(state);
+  const short = UTILITIES.filter((utility) => supplies[utility].short > 0);
+  if (short.length > 0)
+    return {
+      text: `Short of ${short.map((u) => (u === 'refuse' ? 'bin lorries' : u)).join(', ')}`,
+      isShort: true,
+    };
+  return {
+    text: UTILITIES.some((utility) => supplies[utility].bought > 0) ? 'Buying in' : 'Enough',
+    isShort: false,
+  };
+};
+
 const streetRows = (state: CityState): readonly (readonly [string, string])[] => {
   const incidents = crimeScenes(state).length;
   return [
     ['Condition', STREET_WORDS[streetLevel(state.neglect)] ?? ''],
     ['Sleeping rough', homelessIn(state).toLocaleString('en-GB')],
     ['Out of work', `${Math.round(jobless(state) * 100)}%`],
-    ['Shops shut', shutShops(state).toLocaleString('en-GB')],
+    ['Businesses shut', shutShops(state).toLocaleString('en-GB')],
+    ['Homes left empty', emptyHomes(state).toLocaleString('en-GB')],
     ['Crimes being attended', String(incidents)],
   ];
 };
@@ -245,6 +290,9 @@ export const createHud = (actions: HudActions) => {
     const level = streetLevel(state.neglect);
     element('streets').textContent = state.population === 0 ? 'Empty' : (STREET_WORDS[level] ?? '');
     element('streets').classList.toggle('loss', level >= 2);
+    const supply = supplyWord(state);
+    element('supply').textContent = supply.text;
+    element('supply').classList.toggle('loss', supply.isShort);
     element('rescued').textContent = state.tally.rescued.toLocaleString('en-GB');
     element('rebuilt').textContent = state.tally.rebuilt.toLocaleString('en-GB');
     chance.checked = state.disasters;
@@ -365,11 +413,13 @@ export const createHud = (actions: HudActions) => {
     element('tax-rate').textContent = `${state.taxRate}%`;
     element('tax-note').textContent = state.autoMayor
       ? 'Set by the automatic mayor.'
-      : state.taxRate > 11
-        ? 'High taxes put some people off moving here.'
-        : state.taxRate < 9
-          ? 'Low taxes attract people and business.'
-          : 'A fair rate.';
+      : state.taxRate > 12
+        ? 'Punishing. Homes and businesses will empty, and people will dodge what they can.'
+        : state.taxRate > 10
+          ? 'High taxes drive some people and businesses away.'
+          : state.taxRate < 9
+            ? 'Low taxes attract people and business.'
+            : 'A fair rate.';
     if (document.activeElement !== care || state.autoMayor) care.value = String(state.care);
     care.disabled = state.autoMayor;
     element('care-level').textContent = `${state.care}%`;
@@ -377,14 +427,18 @@ export const createHud = (actions: HudActions) => {
     element('economy').textContent = economyText(state);
     const lines: readonly (readonly [string, number])[] = [
       ['Taxes', budget.tax],
+      ['Power, water and refuse bills', budget.bills],
       ['Government grant', budget.grant],
       ['Schools and services', -budget.people],
       ['Street services', -budget.streets],
       ['Emergency stations', -budget.stations],
+      ['Power, water and refuse plants', -budget.utilities],
+      ['Bought in from the region', -budget.bought],
       ['Roads', -budget.roads],
       ['Parks', -budget.parks],
       ['Disaster repairs', -budget.repairs],
       ['Loan payments', -budget.loans],
+      ['Pay claims and pet projects', -budget.claims],
     ];
     element('budget').replaceChildren(
       ...[...lines.filter(([, amount]) => Math.abs(amount) >= 0.5), ['Each day', budget.total] as const].map(
@@ -450,10 +504,9 @@ export const createHud = (actions: HudActions) => {
     }
     target.replaceChildren(...items);
   };
-  /** What people need, and what has just been built because of it. */
-  const updateReport = (state: CityState, needs: readonly Entry[], plans: readonly Entry[]): void => {
-    element('street-life').replaceChildren(
-      ...streetRows(state).map(([label, value]) => {
+  const tabulate = (id: string, rows: readonly (readonly [string, string])[]): void =>
+    element(id).replaceChildren(
+      ...rows.map(([label, value]) => {
         const row = document.createElement('div');
         const name = document.createElement('dt');
         const detail = document.createElement('dd');
@@ -463,6 +516,10 @@ export const createHud = (actions: HudActions) => {
         return row;
       }),
     );
+  /** What people need, and what has just been built because of it. */
+  const updateReport = (state: CityState, needs: readonly Entry[], plans: readonly Entry[]): void => {
+    tabulate('supplies', supplyRows(state));
+    tabulate('street-life', streetRows(state));
     fill('needs', needs, 'Nobody is going short at the moment.');
     fill('plans', plans, 'Nothing planned recently. Turn on the automatic mayor, or build it yourself.');
   };

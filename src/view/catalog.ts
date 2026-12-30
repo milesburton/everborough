@@ -130,26 +130,64 @@ const FENCES: readonly Part[] = [-0.62, 0, 0.62].flatMap((at) => [
 ]);
 
 /** Stations leave their forecourt clear for the vehicles parked there. */
-const STATIONS: Readonly<Record<Service, readonly [ModelId, number, number]>> = {
+const STATIONS: Readonly<Partial<Record<Service, readonly [ModelId, number, number]>>> = {
   fire: ['industrial/building-p', 1.75, 1.05],
   hospital: ['commercial/building-k', 1.75, 1.1],
   police: ['commercial/building-e', 1.7, 1],
   army: ['industrial/building-s', 1.85, 0.95],
   airbase: ['industrial/building-k', 1.2, 0.75],
-  launch: ['response/hangar', 0.8, 1],
 };
 
 /** Where the rocket stands on its lot. */
 export const PAD = { x: 0.3, z: 0.15, scale: 1.05 } as const;
+/** Where the turbine stands on a solar farm. */
+export const FARM_TURBINE = { x: 0.78, z: -0.72, scale: 0.95 } as const;
+/** Cooling towers, and where steam leaves them. */
+export const COOLING = [
+  { x: -0.5, z: -0.48, scale: 0.86 },
+  { x: -0.52, z: 0.44, scale: 0.72 },
+] as const;
+export const TOWER_HEIGHT = 1.7;
+
+/** Sites made of several structures rather than one building. */
+const PLANTS: Readonly<Partial<Record<Service, readonly Part[]>>> = {
+  launch: [
+    part('response/hangar', -0.62, -0.42, 0.32, 0, true),
+    part('response/dish', -0.62, 0.55, 0.75, 0.6),
+    part('response/gantry', PAD.x, PAD.z - 0.72, 0.72, 0, true),
+  ],
+  power: [
+    ...COOLING.map(({ x, z, scale }) => part('industrial/chimney-large', x, z, scale, 0, true)),
+    part('industrial/building-m', 0.44, -0.08, 0.72, 0, true),
+    part('industrial/detail-tank', 0.42, 0.78, 0.6),
+  ],
+  solar: [
+    part('response/solar', -0.18, -0.52, 1.05, Math.PI, true),
+    part('response/solar', -0.18, 0.44, 1.05, Math.PI, true),
+  ],
+  substation: [
+    part('response/generator', -0.42, -0.2, 0.62, 0, true),
+    part('response/generator', 0.42, -0.2, 0.62, 0, true),
+    ...[-0.58, 0, 0.58].map((x) => part('roads/electricity-pole', x, -0.76, 1.5, 0, true)),
+    ...[-0.58, 0, 0.58].map((x) => part('roads/electricity-pole', x, 0.4, 1.5, 0, true)),
+    ...[-0.62, 0, 0.62].map((x) => part('roads/construction-fence', x, 0.88, 1.6, Math.PI / 2)),
+  ],
+  water: [
+    part('industrial/detail-tank-large', -0.47, -0.44, 0.58, 0, true),
+    part('industrial/detail-tank-large', 0.47, -0.44, 0.58, Math.PI, true),
+    part('industrial/building-q', -0.32, 0.5, 0.5, 0, true),
+    part('industrial/water-tower', 0.62, 0.48, 0.62, 0, true),
+  ],
+  refuse: [
+    part('industrial/building-r', 0, -0.5, 0.7, 0, true),
+    ...[-0.75, -0.5, -0.25].map((x) => part('response/dumpster', x, 0.24, 1.1, 0.08 * x)),
+    part('cars/garbage-truck', 0.5, 0.45, 0.16, Math.PI / 2),
+  ],
+};
 
 const station = (models: Models, service: Service): readonly Part[] => {
-  if (service === 'launch')
-    return [
-      part('response/hangar', -0.62, -0.42, 0.32, 0, true),
-      part('response/dish', -0.62, 0.55, 0.75, 0.6),
-      part('response/gantry', PAD.x, PAD.z - 0.72, 0.72, 0, true),
-    ];
-  const [model, width, depth] = STATIONS[service];
+  const [model, width, depth] = STATIONS[service] ?? [];
+  if (!model || !width || !depth) return PLANTS[service] ?? [];
   return [part(model, 0, -0.95 + depth / 2, scaleToFit(models, model, width, depth, 1.3), 0, true)];
 };
 

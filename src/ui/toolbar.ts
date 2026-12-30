@@ -1,7 +1,7 @@
 import { COST, serviceCost } from '../sim/economy.ts';
 import { isUnlocked, lockedText, UNLOCKS } from '../sim/goals.ts';
 import type { Tool } from '../sim/tools.ts';
-import type { CityState } from '../sim/types.ts';
+import type { CityState, Service } from '../sim/types.ts';
 
 interface Entry {
   /** A picture in public/icons. */
@@ -24,12 +24,7 @@ const zone = (
   help,
   tool: { kind: 'zone', zone: kind },
 });
-const service = (
-  icon: string,
-  label: string,
-  kind: 'fire' | 'police' | 'hospital' | 'army' | 'airbase' | 'launch',
-  help: string,
-): Entry => ({
+const service = (icon: string, label: string, kind: Service, help: string): Entry => ({
   icon,
   label,
   price: serviceCost(kind),
@@ -60,12 +55,17 @@ const ENTRIES: readonly Entry[] = [
     'airbase',
     'Click beside a road. Helicopters fight fires, and another water bomber joins in against wildfires.',
   ),
+  service('launch', 'Launch', 'launch', 'Click beside a road. Once it is built, people will start to leave.'),
+  service('refuse', 'Refuse', 'refuse', 'Click beside a road. Collects the bins of 10,000 people.'),
   service(
-    'launch',
-    'Launch site',
-    'launch',
-    'Click beside a road. Once it is built, people will start to leave.',
+    'water',
+    'Water',
+    'water',
+    'Click beside a road, near the river if you can: boreholes supply less.',
   ),
+  service('power', 'Power', 'power', 'Click beside a road, away from homes. Steady power, day and night.'),
+  service('substation', 'Substation', 'substation', 'Click beside a road. Areas near one are cut off last.'),
+  service('solar', 'Solar', 'solar', 'Click beside a road. Clean and quiet, but weak in winter and cloud.'),
   {
     icon: 'demolish',
     label: 'Demolish',
@@ -75,10 +75,11 @@ const ENTRIES: readonly Entry[] = [
   },
 ];
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'];
+const DEMOLISH_KEY = '=';
 
 const titleFor = (entry: Entry): string => {
-  const key = KEYS[ENTRIES.indexOf(entry)];
+  const key = entry.tool?.kind === 'demolish' ? DEMOLISH_KEY : KEYS[ENTRIES.indexOf(entry)];
   return key ? `${entry.help} (key ${key})` : entry.help;
 };
 
@@ -108,7 +109,7 @@ export const createToolbar = (panel: HTMLElement, choose: (tool: Tool | undefine
   });
   /** The tool for a number-row key, or undefined if the key is not a shortcut. */
   const forKey = (key: string): { readonly tool: Tool | undefined } | undefined => {
-    const entry = ENTRIES[KEYS.indexOf(key)];
+    const entry = key === DEMOLISH_KEY ? ENTRIES.at(-1) : ENTRIES[KEYS.indexOf(key)];
     return entry && { tool: entry.tool };
   };
   const show = (tool: Tool | undefined): string => {

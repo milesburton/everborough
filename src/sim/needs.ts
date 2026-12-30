@@ -5,14 +5,16 @@ import { squalorAt } from './streets.ts';
 import type { CityState, Lot, Reason, Service } from './types.ts';
 
 /** Services people expect to have near home. */
-export type Cover = 'fire' | 'police' | 'hospital';
-export const COVERS: readonly Cover[] = ['fire', 'police', 'hospital'];
+export type Cover = 'fire' | 'police' | 'hospital' | 'refuse' | 'substation';
+export const COVERS: readonly Cover[] = ['fire', 'police', 'hospital', 'refuse', 'substation'];
 
 /** How far each station reaches, in tiles, and the population at which people start to expect it. */
 export const COVER: Readonly<Record<Cover, { readonly reach: number; readonly from: number }>> = {
   fire: { reach: 20, from: 180 },
   police: { reach: 24, from: 600 },
   hospital: { reach: 26, from: 900 },
+  refuse: { reach: 28, from: 1200 },
+  substation: { reach: 24, from: 1800 },
 };
 /** How far people travel to work and to the shops. */
 export const WORK_REACH = 30;
@@ -105,7 +107,11 @@ export const appeal = (
   if (lot.zone === 'industrial') return value;
   const expected = COVERS.filter((cover) => state.population >= COVER[cover].from).length;
   const missing = missingCover(state, lot).length;
-  return clamp(value + (expected - missing) * 0.03 - missing * 0.07 - squalorAt(state, lot) * 0.3, 0, 1.7);
+  return clamp(
+    value + (expected - missing) * 0.03 - missing * 0.07 - squalorAt(state, lot) * 0.3 - (lot.dark ? 0.2 : 0),
+    0,
+    1.7,
+  );
 };
 
 /** Homes out of reach of a service, counting stations being built. */
@@ -183,7 +189,13 @@ export const surveyDistricts = (state: Pick<CityState, 'lots' | 'population'>): 
       workless: clamp(shortage, 0, Math.round(residents * WORKERS)),
       vacancies: Math.max(0, -shortage),
       shopless: Math.min(residents, shopShortage(state.lots, at)),
-      without: { fire: without(0), police: without(1), hospital: without(2) },
+      without: {
+        fire: without(0),
+        police: without(1),
+        hospital: without(2),
+        refuse: without(3),
+        substation: without(4),
+      },
     };
   });
 };
@@ -198,7 +210,15 @@ export interface Need {
 
 /** The most pressing local shortages, worst first. Missing help counts for more than missing shops. */
 export const needsOf = (districts: readonly District[]): readonly Need[] => {
-  const weight = { hospital: 1.5, fire: 1.5, police: 1.1, work: 1, shops: 0.6 } as const;
+  const weight = {
+    hospital: 1.5,
+    fire: 1.5,
+    police: 1.1,
+    substation: 1,
+    refuse: 0.8,
+    work: 1,
+    shops: 0.6,
+  } as const;
   return districts
     .flatMap(({ id, x, z, workless, shopless, without }): readonly Need[] =>
       (
@@ -206,6 +226,8 @@ export const needsOf = (districts: readonly District[]): readonly Need[] => {
           ['fire', without.fire],
           ['police', without.police],
           ['hospital', without.hospital],
+          ['refuse', without.refuse],
+          ['substation', without.substation],
           ['work', workless],
           ['shops', shopless],
         ] as const
@@ -223,6 +245,8 @@ export const needText = (seed: number, { kind, people: n, district }: Need): str
     fire: 'too far from a fire station',
     police: 'too far from a police station',
     hospital: 'too far from a hospital',
+    refuse: 'too far from a refuse centre',
+    substation: 'too far from a substation',
     work: 'without work nearby',
     shops: 'without enough shops nearby',
   } as const;
@@ -245,12 +269,25 @@ export const reasonText = (seed: number, { kind, people: n, district }: Reason):
         : 'The borough needed more shops and offices';
     case 'fire':
     case 'police':
-    case 'hospital': {
-      const name = { fire: 'fire station', police: 'police station', hospital: 'hospital' }[kind];
+    case 'hospital':
+    case 'refuse':
+    case 'substation': {
+      const name = {
+        fire: 'fire station',
+        police: 'police station',
+        hospital: 'hospital',
+        refuse: 'refuse centre',
+        substation: 'substation',
+      }[kind];
+      if (kind === 'refuse' && !n) return 'The borough was running out of room for its rubbish';
       return n
         ? `${people(n)} in and around ${place} were too far from a ${name}`
         : `The borough had no ${name}`;
     }
+    case 'power':
+      return 'The borough was running short of power';
+    case 'water':
+      return 'The borough was running short of water';
     case 'army':
       return 'A town this size needs rescue teams and diggers for major disasters';
     case 'airbase':

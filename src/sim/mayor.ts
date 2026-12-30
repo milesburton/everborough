@@ -1,6 +1,6 @@
 import { GRID } from '../config.ts';
 import { roadCost } from './commands.ts';
-import { COST, capacity } from './economy.ts';
+import { COST, capacity, serviceCost } from './economy.ts';
 import { isEnding, launchSite } from './eras.ts';
 import { budgetOf, cityScale, dailyBalance, LOANS, MAX_LOANS, TAX } from './finance.ts';
 import { isVaried } from './landscape.ts';
@@ -22,8 +22,9 @@ import {
 import type { Block, Bridge, Plan } from './plan.ts';
 import { hash } from './random.ts';
 import { CARE } from './streets.ts';
-import type { Terrain } from './terrain.ts';
+import { riverDistance, type Terrain } from './terrain.ts';
 import type { CityState, Command, Lot, LotSite, Reason, Zone } from './types.ts';
+import { plannedSupply, REGION, suppliesOf, UTILITIES, WATERSIDE } from './utilities.ts';
 
 /** The mayor makes at most one decision every this many days. */
 const MEETING_EVERY = 12;
@@ -109,7 +110,13 @@ const openBlock = (state: CityState, block: Block, wanted: Zone, why: Reason): r
 };
 
 /** A station is worth building once it would bring cover to this many people. */
-const WORTHWHILE: Readonly<Record<Cover, number>> = { fire: 260, police: 700, hospital: 700 };
+const WORTHWHILE: Readonly<Record<Cover, number>> = {
+  fire: 260,
+  police: 700,
+  hospital: 700,
+  refuse: 1200,
+  substation: 700,
+};
 
 /** Population needed for the first military base, and for each one after that. */
 const BASES: readonly (readonly ['army' | 'airbase', number, number])[] = [
@@ -128,17 +135,69 @@ const plotsForStations = (state: CityState): readonly Lot[] =>
 
 const fromCentre = (lot: Lot): number => Math.hypot(lot.x - GRID / 2, lot.z - GRID / 2);
 
+/** Builds a service now, or borrows for it. Returns nothing while saving up. */
+const affordable = (
+  state: CityState,
+  command: Extract<Command, { type: 'buildService' }>,
+  /** Worth a loan even when the town is losing money, because doing without costs more. */
+  isVital = false,
+): readonly Command[] => {
+  const price = serviceCost(command.service) * 1.2;
+  if (state.funds >= price) return [command];
+  // A growing town can borrow for something this important instead of waiting years.
+  const loan = LOANS.find(({ amount, from }) => amount + state.funds >= price && state.peak >= from);
+  const canBorrow = loan && state.loans.length === 0 && (isVital || dailyBalance(state) > 8);
+  return canBorrow ? [{ type: 'takeLoan', amount: loan.amount }, command] : [];
+};
+
+/** The mayor builds this far ahead of what the city needs. */
+const HEADROOM = 1.08;
+
+/**
+ * New plants, before anything runs short. Returns undefined when there is enough, and nothing
+ * while saving up for a plant the city cannot do without.
+ */
+/** Solar farms cost more for what they supply, so they wait until there is this much in hand. */
+const CLEAN_POWER_FUNDS = 12_000;
+
+const utilityCommand = (state: CityState): readonly Command[] | undefined => {
+  const supplies = suppliesOf(state);
+  const lacking = UTILITIES.map((utility) => {
+    const { need } = supplies[utility];
+    const planned = plannedSupply(state, utility) + REGION[utility];
+    return { utility, need, gap: need * HEADROOM - planned, share: need > 0 ? planned / need : 9 };
+  })
+    .filter(({ gap }) => gap > 0)
+    .toSorted((a, b) => a.share - b.share)[0];
+  if (!lacking) return undefined;
+  const { utility, share } = lacking;
+  // Once people ask for cleaner air, new power comes from the sun and wind if there is money for it.
+  const isClean = utility === 'power' && ['clean', 'launch'].includes(state.era) && share > 0.9;
+  const service = isClean && state.funds > CLEAN_POWER_FUNDS ? 'solar' : utility;
+  const homes = state.lots.filter((lot) => lot.zone === 'residential' && lot.status === 'active');
+  const crowd = (lot: Lot): number =>
+    homes.filter((home) => Math.hypot(home.x - lot.x, home.z - lot.z) < 6).length;
+  const others = stationsOf(state.lots, service, true);
+  const spacing = (lot: Lot): number =>
+    others.reduce((least, other) => Math.min(least, Math.hypot(other.x - lot.x, other.z - lot.z)), 40);
+  const site = cheapest(plotsForStations(state), (lot) => {
+    if (service === 'water')
+      return Math.max(WATERSIDE, riverDistance(state.seed, lot.x + 1, lot.z + 1)) * 3 + crowd(lot);
+    // Nobody wants to live beside these. Refuse centres also have to be within reach.
+    return crowd(lot) * 2 - (service === 'refuse' ? spacing(lot) * 0.6 : fromCentre(lot) * 0.5);
+  });
+  if (!site) return undefined;
+  const order = { type: 'buildService', lot: site.id, service, why: { kind: utility } } as const;
+  const orders = affordable(state, order, supplies[utility].bought > 0);
+  // Growth can carry on for as long as the region can fill the gap.
+  return orders.length > 0 || share < 0.9 ? orders : undefined;
+};
+
 /**
  * Emergency services go where most people are out of reach. The military stays at the edge.
  * Returns undefined when no station is needed, and nothing while saving up for one.
  */
 const serviceCommand = (state: CityState): readonly Command[] | undefined => {
-  const affordable = (command: Command): readonly Command[] => {
-    if (state.funds >= COST.service * 1.2) return [command];
-    // A growing town can borrow for something this important instead of waiting years.
-    const canBorrow = state.loans.length === 0 && dailyBalance(state) > 8;
-    return canBorrow ? [{ type: 'takeLoan', amount: LOANS[0]?.amount ?? 0 }, command] : [];
-  };
   const free = plotsForStations(state);
   for (const cover of COVERS) {
     if (state.population < COVER[cover].from) continue;
@@ -150,7 +209,7 @@ const serviceCommand = (state: CityState): readonly Command[] | undefined => {
     const best = cheapest(free, (lot) => -(helped.get(lot.id) ?? 0) + fromCentre(lot) * 0.5);
     const people = best ? (helped.get(best.id) ?? 0) : 0;
     if (best && (first || people >= WORTHWHILE[cover]))
-      return affordable({
+      return affordable(state, {
         type: 'buildService',
         lot: best.id,
         service: cover,
@@ -181,7 +240,7 @@ const launchCommand = (state: CityState): readonly Command[] => {
 
 /** Days of spending the mayor likes to keep in hand. */
 const REVIEW = 60;
-const HIGHEST_TAX = 13;
+const HIGHEST_TAX = 12;
 
 /**
  * Real budgets, badly balanced. When money runs short, street services are cut first, because nobody
@@ -190,8 +249,8 @@ const HIGHEST_TAX = 13;
 const budgetCommand = (state: CityState): readonly Command[] => {
   const { day, funds, population, taxRate, care, neglect } = state;
   if (day % REVIEW !== 0 || population < 200) return [];
-  const { total, tax, grant } = budgetOf(state);
-  const cover = funds / (tax + grant - total);
+  const { total, tax, grant, bills } = budgetOf(state);
+  const cover = funds / (tax + grant + bills - total);
   const tight = cover < 25 || (total < 0 && funds / -total < 240);
   const small = cityScale(population) < 0.1;
   if (tight) {
@@ -249,6 +308,8 @@ export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): r
   if (site.length > 0) return site;
   const taxes = budgetCommand(state);
   if (taxes.length > 0) return taxes;
+  const utility = utilityCommand(state);
+  if (utility) return utility;
   const service = serviceCommand(state);
   if (service) return service;
   const wanted = pressing(state);

@@ -15,10 +15,12 @@ import {
   Vector3,
 } from 'three';
 import { patchCentre, REGROWTH } from '../sim/forest.ts';
+import { districtOf } from '../sim/needs.ts';
 import { hash } from '../sim/random.ts';
 import { heightAt } from '../sim/terrain.ts';
 import type { CityState } from '../sim/types.ts';
-import { lampPositions } from './city.ts';
+import { COOLING, TOWER_HEIGHT } from './catalog.ts';
+import { lampPositions, onLot } from './city.ts';
 import type { Atmosphere } from './materials.ts';
 
 const random = (count: number, size: number, salt: number): Float32Array =>
@@ -122,12 +124,14 @@ const createFunnel = (atmosphere: Atmosphere, map: Texture) => {
 
 const PUFFS = 30;
 const BLAZE_PUFFS = 26;
+const STEAM_PUFFS = 12;
 
-const createSmoke = (atmosphere: Atmosphere, map: Texture, scale = 1) => {
+const createSmoke = (atmosphere: Atmosphere, map: Texture, scale = 1, shade = 0.16) => {
   const uniforms = {
     ...atmosphere,
     uPixels: { value: 600 },
     uScale: { value: scale },
+    uShade: { value: shade },
     uWind: { value: new Vector2(1.4, 0) },
     map: { value: map },
   };
@@ -136,7 +140,7 @@ const createSmoke = (atmosphere: Atmosphere, map: Texture, scale = 1) => {
     transparent: true,
     depthWrite: false,
     blending: NormalBlending,
-    vertexShader: `attribute vec2 puff; uniform float uTime, uPixels, uScale; uniform vec2 uWind; varying vec4 tone;
+    vertexShader: `attribute vec2 puff; uniform float uTime, uPixels, uScale, uShade; uniform vec2 uWind; varying vec4 tone;
       void main(){ float fire = puff.y; bool flame = fire > .5 && fract(puff.x * 15.) < .6;
       float life = fract(puff.x + uTime * (flame ? .9 : .2));
       vec3 p = position + uScale * (flame
@@ -144,7 +148,7 @@ const createSmoke = (atmosphere: Atmosphere, map: Texture, scale = 1) => {
         : vec3(sin(puff.x * 40. + uTime) * .3 + life * uWind.x, .4 + life * (fire > .5 ? 5.5 : 2.4), cos(puff.x * 31.) * .4 + life * uWind.y));
       vec4 view = viewMatrix * vec4(p, 1.);
       tone = flame ? vec4(mix(vec3(1., .82, .25), vec3(.95, .25, .05), life), 1. - life * .8)
-        : vec4(vec3(.16), (1. - life) * .42);
+        : vec4(vec3(uShade), (1. - life) * .42);
       gl_PointSize = uScale * uPixels * (flame ? .62 * (1. - life * .6) : .45 + life * 1.3) / -view.z;
       gl_Position = projectionMatrix * view; }`,
     fragmentShader: DOT,
@@ -184,13 +188,16 @@ export const createEffects = (atmosphere: Atmosphere) => {
   const funnel = createFunnel(atmosphere, dot);
   const smoke = createSmoke(atmosphere, dot);
   const inferno = createSmoke(atmosphere, dot, 1.9);
+  const steam = createSmoke(atmosphere, dot, 0.62, 0.86);
   const lamps = createLamps(atmosphere, dot);
   const bolt = new Line(new BufferGeometry(), new LineBasicMaterial({ color: 0xf3f6ff, transparent: true }));
   bolt.visible = false;
   bolt.frustumCulled = false;
-  group.add(rain.mesh, snow.mesh, funnel.mesh, smoke.mesh, inferno.mesh, lamps.mesh, bolt);
+  group.add(rain.mesh, snow.mesh, funnel.mesh, smoke.mesh, inferno.mesh, steam.mesh, lamps.mesh, bolt);
 
   let roads: readonly number[] = [];
+  let unlit = '';
+  let stations = '';
   let ruins = '';
   let struckOn = -1;
   let flash = 0;
@@ -209,6 +216,34 @@ export const createEffects = (atmosphere: Atmosphere) => {
       );
     });
     bolt.geometry.setFromPoints(points);
+  };
+
+  /** Steam from the cooling towers of power stations that still burn fuel. */
+  const updateSteam = (state: CityState): void => {
+    const running = state.lots.filter(
+      (lot) => lot.service === 'power' && lot.status === 'active' && !lot.green,
+    );
+    const key = running.map((lot) => lot.id).join();
+    if (key === stations) return;
+    stations = key;
+    steam.mesh.visible = running.length > 0;
+    const puffs = running.flatMap((lot) =>
+      COOLING.flatMap((tower) =>
+        Array.from({ length: STEAM_PUFFS }, (_, i) => ({
+          at: onLot(lot, tower.x, tower.z),
+          height: TOWER_HEIGHT * tower.scale - 0.25,
+          phase: i / STEAM_PUFFS,
+        })),
+      ),
+    );
+    steam.mesh.geometry.setAttribute(
+      'position',
+      new BufferAttribute(new Float32Array(puffs.flatMap(({ at, height }) => [at.x, height, at.z])), 3),
+    );
+    steam.mesh.geometry.setAttribute(
+      'puff',
+      new BufferAttribute(new Float32Array(puffs.flatMap(({ phase }) => [phase, 0])), 2),
+    );
   };
 
   let blazes: CityState['blazes'] | undefined;
@@ -274,13 +309,17 @@ export const createEffects = (atmosphere: Atmosphere) => {
       if (spot.distanceTo(goal) > 12) spot.copy(goal);
       else spot.lerp(goal, Math.min(1, dt * 4));
     }
-    for (const { uniforms } of [funnel, smoke, inferno, lamps]) uniforms.uPixels.value = view.pixels;
+    for (const { uniforms } of [funnel, smoke, inferno, steam, lamps]) uniforms.uPixels.value = view.pixels;
 
-    if (state.roads !== roads) {
+    const dark = new Set(state.lots.filter((lot) => lot.dark).map(districtOf));
+    const cut = [...dark].join();
+    if (state.roads !== roads || cut !== unlit) {
       roads = state.roads;
-      const spots = lampPositions(roads).flatMap(([x, z]) => [x, 0.56, z]);
+      unlit = cut;
+      const spots = lampPositions(roads, dark).flatMap(([x, z]) => [x, 0.56, z]);
       lamps.mesh.geometry.setAttribute('position', new BufferAttribute(new Float32Array(spots), 3));
     }
+    updateSteam(state);
     const burning = state.lots.filter(
       (lot) => lot.status === 'burning' || (lot.status === 'ruined' && state.day - lot.since < 30),
     );

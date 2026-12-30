@@ -14,8 +14,9 @@ import {
   shopShortage,
 } from '../sim/needs.ts';
 import { FLEETS, SERVICE_NAMES } from '../sim/response.ts';
-import { STREET_WORDS, squalorAt, streetLevel } from '../sim/streets.ts';
-import type { CityState, Lot, Zone } from '../sim/types.ts';
+import { isPricedOut, STREET_WORDS, squalorAt, streetLevel } from '../sim/streets.ts';
+import type { CityState, Lot, Service, Zone } from '../sim/types.ts';
+import { cleanOutput, OUTPUT, outputOf, suppliesOf, type Utility } from '../sim/utilities.ts';
 
 export interface Row {
   readonly label: string;
@@ -46,7 +47,13 @@ const CAUSES = {
   meteor: 'a meteor',
   saucer: 'the alien saucer',
 } as const;
-const COVER_NAMES: Readonly<Record<Cover, string>> = { fire: 'fire', police: 'police', hospital: 'hospital' };
+const COVER_NAMES: Readonly<Record<Cover, string>> = {
+  fire: 'fire',
+  police: 'police',
+  hospital: 'hospital',
+  refuse: 'refuse',
+  substation: 'substation',
+};
 
 const number = (n: number): string => Math.round(n).toLocaleString('en-GB');
 const count = (n: number, one: string): string => `${number(n)} ${one}${n === 1 ? '' : 's'}`;
@@ -108,11 +115,51 @@ const streetRow = (state: CityState, lot: Lot): readonly Row[] => {
       ];
 };
 
+const PLANT_OF: Readonly<Partial<Record<Service, Utility>>> = {
+  power: 'power',
+  solar: 'power',
+  water: 'water',
+  refuse: 'refuse',
+};
+export const amountOf = (utility: Utility, amount: number): string =>
+  utility === 'power' ? `${(amount / 1000).toFixed(1)} MW` : `${number(amount)} people`;
+
+/** What a power station, water works or refuse centre is doing for the city. */
+const plantRows = (state: CityState, lot: Lot, utility: Utility): readonly Row[] => {
+  const { need, own, region, short } = suppliesOf(state)[utility];
+  const output = outputOf(state, lot);
+  const most = OUTPUT[lot.service ?? 'power'] ?? output;
+  return [
+    { label: utility === 'power' ? 'Supplies' : 'Serves up to', value: amountOf(utility, output) },
+    ...(lot.service === 'solar'
+      ? [{ label: 'Sun and wind', value: `${Math.round(cleanOutput(state) * 100)}% today` }]
+      : utility === 'water'
+        ? [{ label: 'Source', value: output < most ? 'Boreholes: too far from the river' : 'The river' }]
+        : []),
+    { label: 'City needs', value: amountOf(utility, need) },
+    short > 0
+      ? { label: 'City supply', value: `${Math.ceil(short * 100)}% short`, tone: 'bad' }
+      : own + region < need
+        ? { label: 'City supply', value: 'Topped up from the region' }
+        : { label: 'City supply', value: 'Enough', tone: 'good' },
+  ];
+};
+
 const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
   if (lot.shut)
     return [
-      { label: 'Shut', value: 'Closed until the area improves', tone: 'bad' },
+      {
+        label: lot.zone === 'residential' ? 'Empty' : 'Shut',
+        value: isPricedOut(state, lot) ? 'Driven out by high taxes' : 'Closed until the area improves',
+        tone: 'bad',
+      },
       ...streetRow(state, lot),
+    ];
+  if (lot.dark)
+    return [
+      { label: 'Power', value: 'Cut off for now', tone: 'bad' },
+      { label: lot.zone === 'residential' ? 'Residents' : 'Jobs', value: number(capacity(lot)) },
+      ...coverRow(state, lot),
     ];
   const area: Row = { label: 'Area', value: wealth(appeal(state, lot)) };
   switch (lot.zone) {
@@ -171,6 +218,8 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
           },
           { label: 'Still to leave', value: number(state.population) },
         ];
+      const utility = lot.service && PLANT_OF[lot.service];
+      if (utility) return plantRows(state, lot, utility);
       const out = state.units.filter((unit) => unit.home === lot.id).length;
       const fleet = Object.values(FLEETS[service]).reduce((total, n) => total + n, 0);
       const cover = COVERS.find((c) => c === service);
@@ -182,7 +231,9 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
             .reduce((total, o) => total + capacity(o), 0)
         : undefined;
       return [
-        { label: 'Crews', value: out > 0 ? `${out} of ${fleet} out` : `All ${fleet} ready` },
+        ...(fleet > 0
+          ? [{ label: 'Crews', value: out > 0 ? `${out} of ${fleet} out` : `All ${fleet} ready` }]
+          : []),
         ...(people === undefined ? [] : [{ label: 'Protects', value: `${number(people)} residents` }]),
       ];
     }

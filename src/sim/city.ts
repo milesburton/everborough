@@ -15,6 +15,7 @@ import { SERVICE_NAMES, stepUnits } from './response.ts';
 import { CARE, stepNeglect, streetNews } from './streets.ts';
 import { createTerrain, type Terrain } from './terrain.ts';
 import type { CityState, Command, Era, Lot, Tally } from './types.ts';
+import { hardship, switchPower, utilityNews } from './utilities.ts';
 import { stepWeather } from './weather.ts';
 import { regrow } from './wildfire.ts';
 
@@ -52,6 +53,7 @@ export const createCity = (seed: number): CityState => ({
   loans: [],
   care: CARE.usual,
   neglect: 0,
+  grace: 0,
   blazes: [],
   scorched: [],
   goals: [],
@@ -296,7 +298,8 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
   const leaving = leavingToday(ready);
   const burning = ready.lots.filter((lot) => lot.status === 'burning');
   const roads = openRoads(ready);
-  const lots = ready.lots.map((lot) => growLot(ready, lot, burning, roads, opening, leaving));
+  const grown = ready.lots.map((lot) => growLot(ready, lot, burning, roads, opening, leaving));
+  const lots = switchPower({ ...ready, lots: grown });
   const { population, jobs } = census(lots);
   const next: CityState = {
     ...ready,
@@ -307,7 +310,7 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     peak: Math.max(ready.peak, population),
     demand: isEnding(ready)
       ? { residential: 0, commercial: 0, industrial: 0 }
-      : demandFor(population, jobs, taxEffect(ready.taxRate) - ready.neglect * 0.3),
+      : demandFor(population, jobs, taxEffect(ready.taxRate) - ready.neglect * 0.3 - hardship(ready) * 0.4),
     neglect: stepNeglect(ready, paidShare(ready)),
     ...settle({ ...ready, lots, population, jobs }),
   };
@@ -315,6 +318,7 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
   const news = [
     ...headlines(ready, next),
     ...streetNews(state, next),
+    ...utilityNews(state, next),
     ...(gone
       ? [
           state.day < (state.disaster?.until ?? 0) - 1

@@ -70,7 +70,11 @@ dl {
   display: grid;
   gap: 2px;
 }
+dl dd {
+  text-align: right;
+}
 dl div {
+  gap: 8px;
   display: flex;
   justify-content: space-between;
 }
@@ -347,7 +351,7 @@ dd.bad {
   accent-color: var(--accent);
 }
 #budget,
-#street-life {
+:is(#street-life, #supplies) {
   font-size: 0.88rem;
 }
 #budget div:last-child {
@@ -388,6 +392,8 @@ dd.bad {
   font-weight: 700;
 }
 #alert button {
+  flex: none;
+  width: auto;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -417,16 +423,22 @@ dd.bad {
 }
 #tools {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   max-width: 100%;
   overflow-x: auto;
+}
+@media (min-width: 701px) {
+  #tools {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
 }
 #tools button {
   display: grid;
   justify-items: center;
   flex: none;
-  min-width: 62px;
-  padding: 4px 6px;
+  min-width: 58px;
+  padding: 4px;
   line-height: 1.25;
 }
 .lens {

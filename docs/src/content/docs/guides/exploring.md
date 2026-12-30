@@ -33,7 +33,7 @@ by, and what it is waiting for before it can grow. **Why here** gives the reason
 
 ## City report
 
-**Report** lists what each district is short of, and why the mayor's latest projects went where they did. Choose any
+**Report** lists what each district is short of, how much power, water and bin collection the city uses, and why the mayor's latest projects went where they did. Choose any
 line to go there. If you run the city yourself, use it to decide what to build next.
 
 ## Finances
@@ -55,7 +55,7 @@ loans off early. Otherwise the automatic mayor does it. You cannot go bankrupt, 
 
 ## Emergencies
 
-A red bar appears when something is burning, wrecked or under attack. **Show me** takes you there.
+A red bar appears when something is burning, wrecked or under attack, or when districts have their power cut. **Show me** takes you there.
 
 ## Seeds and saves
 

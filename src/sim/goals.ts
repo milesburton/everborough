@@ -1,6 +1,7 @@
 import { capacity } from './economy.ts';
 import { COVERS, type Cover, covers, needsOf, stationsOf, surveyDistricts } from './needs.ts';
 import type { CityState, Service } from './types.ts';
+import { ownSupply, UTILITIES } from './utilities.ts';
 
 /** The population at which a player may build each service. Existing stations are never affected. */
 export const UNLOCKS: Readonly<Record<Service, number>> = {
@@ -10,6 +11,11 @@ export const UNLOCKS: Readonly<Record<Service, number>> = {
   army: 1200,
   airbase: 2500,
   launch: Number.POSITIVE_INFINITY,
+  refuse: 400,
+  water: 600,
+  power: 800,
+  substation: 800,
+  solar: 1500,
 };
 
 /** The launch site waits for its era. Everything else needs a large enough town. */
@@ -66,6 +72,12 @@ export const GOALS: readonly Goal[] = [
   cover('police', 'Police cover for 80% of residents', 80, 1000),
   cover('hospital', 'Hospital cover for 80% of residents', 80, 1500),
   people(1000, 'A town', 2500),
+  {
+    id: 'plants',
+    title: 'Your own power, water and refuse plants',
+    reward: 3000,
+    progress: (state) => [UTILITIES.filter((utility) => ownSupply(state, utility) > 0).length, 3],
+  },
   {
     id: 'work',
     title: 'Industry employing 500 people',
