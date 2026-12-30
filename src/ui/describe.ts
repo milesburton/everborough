@@ -14,6 +14,7 @@ import {
   shopShortage,
 } from '../sim/needs.ts';
 import { FLEETS, SERVICE_NAMES } from '../sim/response.ts';
+import { STREET_WORDS, squalorAt, streetLevel } from '../sim/streets.ts';
 import type { CityState, Lot, Zone } from '../sim/types.ts';
 
 export interface Row {
@@ -94,7 +95,25 @@ const outlook = (state: CityState, lot: Lot): Row => {
   return { label, value: `Ready to become ${(NAMES[lot.zone][next] ?? '').toLowerCase()}`, tone: 'good' };
 };
 
+const streetRow = (state: CityState, lot: Lot): readonly Row[] => {
+  const level = streetLevel(squalorAt(state, lot));
+  return level === 0
+    ? []
+    : [
+        {
+          label: 'Streets',
+          value: STREET_WORDS[level] ?? '',
+          ...(level > 1 ? { tone: 'bad' as const } : {}),
+        },
+      ];
+};
+
 const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
+  if (lot.shut)
+    return [
+      { label: 'Shut', value: 'Closed until the area improves', tone: 'bad' },
+      ...streetRow(state, lot),
+    ];
   const area: Row = { label: 'Area', value: wealth(appeal(state, lot)) };
   switch (lot.zone) {
     case 'residential': {
@@ -109,6 +128,7 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
         shops > 20
           ? { label: 'Shops nearby', value: 'Too few', tone: 'bad' }
           : { label: 'Shops nearby', value: 'Enough', tone: 'good' },
+        ...streetRow(state, lot),
         ...coverRow(state, lot),
         outlook(state, lot),
       ];
@@ -117,6 +137,7 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
       return [
         { label: 'Jobs', value: number(capacity(lot)) },
         area,
+        ...streetRow(state, lot),
         ...coverRow(state, lot),
         outlook(state, lot),
       ];

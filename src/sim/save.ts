@@ -1,5 +1,6 @@
 import { TAX } from './finance.ts';
 import { GOALS, isMet } from './goals.ts';
+import { CARE } from './streets.ts';
 import type { CityState } from './types.ts';
 
 export const serialise = (state: CityState): string => JSON.stringify(state);
@@ -19,6 +20,8 @@ const upgrade = (data: Omit<CityState, 'version'> & { readonly version: number }
     broken: data.broken ?? [],
     taxRate: data.taxRate ?? TAX.usual,
     loans: data.loans ?? [],
+    care: data.care ?? CARE.usual,
+    neglect: data.neglect ?? 0,
     blazes: data.blazes ?? [],
     scorched: data.scorched ?? [],
     peak: data.peak ?? data.population,

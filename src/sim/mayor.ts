@@ -2,7 +2,7 @@ import { GRID } from '../config.ts';
 import { roadCost } from './commands.ts';
 import { COST, capacity } from './economy.ts';
 import { isEnding, launchSite } from './eras.ts';
-import { dailyBalance, LOANS, TAX } from './finance.ts';
+import { budgetOf, cityScale, dailyBalance, LOANS, MAX_LOANS, TAX } from './finance.ts';
 import { cellsOf, cellsTaken } from './lots.ts';
 import {
   COVER,
@@ -20,6 +20,7 @@ import {
 } from './needs.ts';
 import type { Block, Plan } from './plan.ts';
 import { hash } from './random.ts';
+import { CARE } from './streets.ts';
 import type { Terrain } from './terrain.ts';
 import type { CityState, Command, Lot, LotSite, Reason, Zone } from './types.ts';
 
@@ -168,27 +169,45 @@ const serviceCommand = (state: CityState): readonly Command[] | undefined => {
 
 /** When the time comes, the launch site goes on the edge of town. */
 const launchCommand = (state: CityState): readonly Command[] => {
-  if (state.era !== 'launch' || launchSite(state.lots) || state.funds < COST.launch) return [];
+  if (state.era !== 'launch' || launchSite(state.lots)) return [];
+  // A struggling city can still reach for the stars, on credit.
+  const loan = LOANS.find(({ amount }) => amount + state.funds >= COST.launch * 1.05);
+  if (state.funds < COST.launch)
+    return loan && state.loans.length < MAX_LOANS ? [{ type: 'takeLoan', amount: loan.amount }] : [];
   const site = cheapest(plotsForStations(state), (lot) => -fromCentre(lot));
   return site ? [{ type: 'buildService', lot: site.id, service: 'launch', why: { kind: 'launch' } }] : [];
 };
 
-/** Taxes rise a little when money is tight, and fall when there is plenty. */
-const TAX_REVIEW = 120;
-const taxCommand = ({ day, funds, population, taxRate, ...city }: CityState): readonly Command[] => {
-  if (day % TAX_REVIEW !== 0 || population < 200) return [];
-  const balance = dailyBalance({ day, funds, population, taxRate, ...city });
-  const wanted =
-    funds < 500 && balance < 5
-      ? 12
-      : funds > 250_000
-        ? 7
-        : funds > 80_000
-          ? 8
-          : funds > 25_000
-            ? 9
-            : TAX.usual;
-  return wanted === taxRate ? [] : [{ type: 'setTax', rate: taxRate + Math.sign(wanted - taxRate) }];
+/** Days of spending the mayor likes to keep in hand. */
+const REVIEW = 60;
+const HIGHEST_TAX = 13;
+
+/**
+ * Real budgets, badly balanced. When money runs short, street services are cut first, because nobody
+ * notices for months. Taxes follow. When money returns, the streets get it back before taxpayers do.
+ */
+const budgetCommand = (state: CityState): readonly Command[] => {
+  const { day, funds, population, taxRate, care, neglect } = state;
+  if (day % REVIEW !== 0 || population < 200) return [];
+  const { total, tax, grant } = budgetOf(state);
+  const cover = funds / (tax + grant - total);
+  const tight = cover < 25 || (total < 0 && funds / -total < 240);
+  const small = cityScale(population) < 0.1;
+  if (tight) {
+    if (care > 50 && !small) return [{ type: 'setCare', percent: care - CARE.step }];
+    if (taxRate < HIGHEST_TAX && total < 5) return [{ type: 'setTax', rate: taxRate + 1 }];
+    return care > 25 && total < 0 && !small ? [{ type: 'setCare', percent: care - CARE.step }] : [];
+  }
+  const step = (tax * 0.25) / 4;
+  if (care < CARE.usual && total > step * 0.5 && cover > 35)
+    return [{ type: 'setCare', percent: care + CARE.step }];
+  if (neglect > 0.2 && care < CARE.highest && total > step && cover > 90)
+    return [{ type: 'setCare', percent: care + CARE.step }];
+  if (care > CARE.usual && neglect < 0.08) return [{ type: 'setCare', percent: care - CARE.step }];
+  const spare = total > tax / taxRate;
+  if (taxRate > TAX.usual && neglect < 0.3 && cover > 60 && spare)
+    return [{ type: 'setTax', rate: taxRate - 1 }];
+  return taxRate > 8 && neglect < 0.12 && cover > 200 && spare ? [{ type: 'setTax', rate: taxRate - 1 }] : [];
 };
 
 /** With no land left, small homes make way for whatever a district badly lacks. */
@@ -227,7 +246,7 @@ export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): r
   if (isEnding(state)) return [];
   const site = launchCommand(state);
   if (site.length > 0) return site;
-  const taxes = taxCommand(state);
+  const taxes = budgetCommand(state);
   if (taxes.length > 0) return taxes;
   const service = serviceCommand(state);
   if (service) return service;

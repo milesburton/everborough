@@ -5,13 +5,14 @@ import { shaking, stepDisaster } from './disasters.ts';
 import { census, demandFor } from './economy.ts';
 import { eraFor, isEnding, leavingToday, reclaim, shouldSettle } from './eras.ts';
 import { cellsOpening, openRoads, stepRoads } from './fault.ts';
-import { RESCUE, settle, TAX, taxEffect } from './finance.ts';
+import { paidShare, RESCUE, settle, TAX, taxEffect } from './finance.ts';
 import { goalsReached } from './goals.ts';
 import { growLot } from './growth.ts';
 import { mayorCommands } from './mayor.ts';
 import { districtAt, districtName, reasonText } from './needs.ts';
 import { type Block, createPlan, type Plan } from './plan.ts';
 import { SERVICE_NAMES, stepUnits } from './response.ts';
+import { CARE, stepNeglect, streetNews } from './streets.ts';
 import { createTerrain, type Terrain } from './terrain.ts';
 import type { CityState, Command, Era, Lot, Tally } from './types.ts';
 import { stepWeather } from './weather.ts';
@@ -49,6 +50,8 @@ export const createCity = (seed: number): CityState => ({
   broken: [],
   taxRate: TAX.usual,
   loans: [],
+  care: CARE.usual,
+  neglect: 0,
   blazes: [],
   scorched: [],
   goals: [],
@@ -211,11 +214,20 @@ const announce = (start: CityState, end: CityState, orders: readonly Command[]):
     end.loans.length > start.loans.length
       ? withNews(end, 'The mayor has taken a small loan to pay for essential services.')
       : end;
-  const after =
-    end.taxRate === start.taxRate
+  const cared =
+    end.care === start.care
       ? borrowed
       : withNews(
           borrowed,
+          end.care > start.care
+            ? `The mayor is spending more on street services: now ${end.care}% of the usual.`
+            : `The mayor has cut street services to ${end.care}% of the usual to save money.`,
+        );
+  const after =
+    end.taxRate === start.taxRate
+      ? cared
+      : withNews(
+          cared,
           end.taxRate > start.taxRate
             ? `Money is tight, so the mayor has raised taxes to ${end.taxRate}%.`
             : `The borough is doing well, so the mayor has cut taxes to ${end.taxRate}%.`,
@@ -295,12 +307,14 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     peak: Math.max(ready.peak, population),
     demand: isEnding(ready)
       ? { residential: 0, commercial: 0, industrial: 0 }
-      : demandFor(population, jobs, taxEffect(ready.taxRate)),
+      : demandFor(population, jobs, taxEffect(ready.taxRate) - ready.neglect * 0.3),
+    neglect: stepNeglect(ready, paidShare(ready)),
     ...settle({ ...ready, lots, population, jobs }),
   };
   const gone = state.disaster?.kind === 'saucer' && !next.disaster;
   const news = [
     ...headlines(ready, next),
+    ...streetNews(state, next),
     ...(gone
       ? [
           state.day < (state.disaster?.until ?? 0) - 1

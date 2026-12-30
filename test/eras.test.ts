@@ -87,11 +87,16 @@ describe('departure', () => {
       expect(count).toBeLessThanOrEqual(people[i] as number);
     });
     expect(during('departure').some((day) => day.launched !== undefined)).toBe(true);
-    const first = firsts.get('departure') as CityState;
-    let day = first;
     // Homes that were half built are still finished and filled at first.
-    for (let i = 0; i < LAUNCH_EVERY * 40; i += 1) day = tick(day, world);
-    expect(day.population).toBeLessThan(first.population);
+    let day = firsts.get('departure') as CityState;
+    while (day.lots.some((lot) => lot.status === 'building')) day = tick(day, world);
+    const finished = day.population;
+    for (let i = 0; i < LAUNCH_EVERY * 40; i += 1) {
+      const next = tick(day, world);
+      expect(next.population).toBeLessThanOrEqual(day.population);
+      day = next;
+    }
+    expect(day.population).toBeLessThan(finished);
   });
 
   it('allows no new building', () => {

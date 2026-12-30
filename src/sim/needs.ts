@@ -1,6 +1,7 @@
 import { GRID } from '../config.ts';
 import { capacity, landValue } from './economy.ts';
 import { clamp, hash } from './random.ts';
+import { squalorAt } from './streets.ts';
 import type { CityState, Lot, Reason, Service } from './types.ts';
 
 /** Services people expect to have near home. */
@@ -96,12 +97,15 @@ export const missingCover = (state: Pick<CityState, 'lots' | 'population'>, lot:
   );
 
 /** Land value, adjusted for whether help is close by. Homes and shops need it to grow. */
-export const appeal = (state: Pick<CityState, 'seed' | 'lots' | 'population'>, lot: Lot): number => {
+export const appeal = (
+  state: Pick<CityState, 'seed' | 'lots' | 'population' | 'neglect'>,
+  lot: Lot,
+): number => {
   const value = landValue(state.seed, lot, state.lots, state.population);
   if (lot.zone === 'industrial') return value;
   const expected = COVERS.filter((cover) => state.population >= COVER[cover].from).length;
   const missing = missingCover(state, lot).length;
-  return clamp(value + (expected - missing) * 0.03 - missing * 0.07, 0, 1.7);
+  return clamp(value + (expected - missing) * 0.03 - missing * 0.07 - squalorAt(state, lot) * 0.3, 0, 1.7);
 };
 
 /** Homes out of reach of a service, counting stations being built. */

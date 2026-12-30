@@ -3,6 +3,7 @@ import { BOMBER_SPEED, callBombers, flyBomber } from './bomber.ts';
 import { besideRoad, openRoads, ROAD_TARGET } from './fault.ts';
 import { patchCentre } from './forest.ts';
 import { frontage } from './lots.ts';
+import { crimeScenes } from './streets.ts';
 import type { CityState, Lot, Service, Unit, UnitKind } from './types.ts';
 
 /** How many of each vehicle a station keeps. */
@@ -157,7 +158,7 @@ export const callsFor = (state: CityState): readonly Call[] => {
     ),
     ...ruins.map((lot) => callTo(lot, 'digger')),
     ...buried.map((lot) => callTo(lot, 'truck')),
-    ...[...fires, ...ruins].map((lot) => callTo(lot, 'police')),
+    ...[...fires, ...ruins, ...crimeScenes(state)].map((lot) => callTo(lot, 'police')),
   ];
 };
 
@@ -260,7 +261,11 @@ const stillNeeded = (state: CityState, unit: Unit, lot: Lot | undefined): boolea
         ? state.broken.some(({ cell }) => cell === unit.target - ROAD_TARGET)
         : lot?.status === 'ruined';
     case 'police':
-      return lot?.status === 'burning' || lot?.status === 'ruined';
+      return (
+        lot?.status === 'burning' ||
+        lot?.status === 'ruined' ||
+        crimeScenes(state).some((scene) => scene === lot)
+      );
   }
 };
 

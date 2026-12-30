@@ -209,7 +209,7 @@ export const catchesFire = (state: CityState, lot: Lot, burning: readonly Lot[])
   const nearby = burning
     .filter((other) => distance(lot, other.x + 1, other.z + 1) <= 3.1)
     .reduce((sum, other) => sum + (other.heat ?? 0), 0);
-  const accident = state.population > 400 && state.disasters ? ACCIDENT : 0;
+  const accident = state.population > 400 && state.disasters ? ACCIDENT * (1 + 3 * state.neglect) : 0;
   const risk = nearby * 0.0075 * dampness(state) + accident * (lot.zone === 'service' ? 0 : 1);
   return risk > 0 && hash(state.seed, state.day, lot.id, 807) < risk;
 };

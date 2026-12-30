@@ -5,6 +5,7 @@ import { createLoan, LOANS, MAX_LOANS, TAX } from './finance.ts';
 import { isUnlocked, lockedText } from './goals.ts';
 import { cellsOf, cellsTaken, hasRoad, isFree } from './lots.ts';
 import { clamp, hash } from './random.ts';
+import { CARE } from './streets.ts';
 import type { Terrain } from './terrain.ts';
 import type { CityState, Command, Lot, LotSite, NewsItem, Reason, Service, Zone } from './types.ts';
 import { beginWeather } from './weather.ts';
@@ -238,6 +239,11 @@ export const attempt = (state: CityState, terrain: Terrain, command: Command): O
         : { problem: 'There is no room for a new town yet', cost: 0 };
     case 'setTax':
       return free({ ...state, taxRate: clamp(Math.round(command.rate), TAX.lowest, TAX.highest) });
+    case 'setCare':
+      return free({
+        ...state,
+        care: clamp(Math.round(command.percent / CARE.step) * CARE.step, CARE.lowest, CARE.highest),
+      });
     case 'takeLoan':
       return takeLoan(state, command.amount);
     case 'repayLoan': {

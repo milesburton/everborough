@@ -341,11 +341,13 @@ dd.bad {
   justify-content: space-between;
   margin-top: 10px;
 }
-#tax {
+#tax,
+#care {
   width: 100%;
   accent-color: var(--accent);
 }
-#budget {
+#budget,
+#street-life {
   font-size: 0.88rem;
 }
 #budget div:last-child {
@@ -473,6 +475,7 @@ canvas.building {
   font-weight: 400;
   color: var(--muted);
 }
+#streets.loss,
 #balance.loss {
   color: #a3271b;
 }

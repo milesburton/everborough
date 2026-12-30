@@ -1,7 +1,8 @@
 import { APP_NAME, GRID } from '../config.ts';
 import { DISASTER_NAMES, DISASTERS } from '../sim/disasters.ts';
 import { ERA_NAMES, eraHint, isWilderness } from '../sim/eras.ts';
-import { budgetOf, dailyBalance, LOANS, MAX_LOANS } from '../sim/finance.ts';
+import { budgetOf, cityScale, dailyBalance, economyAt, LOANS, MAX_LOANS } from '../sim/finance.ts';
+import { crimeScenes, homelessIn, jobless, STREET_WORDS, shutShops, streetLevel } from '../sim/streets.ts';
 import type { CityState, DisasterKind, WeatherKind } from '../sim/types.ts';
 import { monthOf, WEATHER_NAMES } from '../sim/weather.ts';
 import type { SavedCity } from '../storage.ts';
@@ -66,6 +67,7 @@ export interface HudActions {
   readonly setAutoMayor: (on: boolean) => void;
   readonly undo: () => void;
   readonly setTax: (rate: number) => void;
+  readonly setCare: (percent: number) => void;
   readonly takeLoan: (amount: number) => void;
   readonly invite: () => void;
   readonly repayLoan: (id: number) => void;
@@ -87,6 +89,36 @@ const element = <T extends HTMLElement>(id: string): T => {
   const found = document.getElementById(id);
   if (!found) throw new Error(`Missing #${id}`);
   return found as T;
+};
+
+const careNote = (care: number): string =>
+  care < 50
+    ? 'Deep cuts. Rubbish, homelessness and crime will build up.'
+    : care < 100
+      ? 'Savings that will show on the streets in time.'
+      : care > 100
+        ? 'Extra cleaning, shelter places and patrols.'
+        : 'Cleaning, shelters and neighbourhood policing.';
+
+const economyText = (state: CityState): string => {
+  const change = Math.round((economyAt(state) - 1) * 100);
+  if (cityScale(state.population) < 0.05)
+    return 'The economy is steady. Bigger cities have good years and bad.';
+  if (Math.abs(change) < 3) return 'The economy is steady.';
+  return change > 0
+    ? `A good year: tax income is up ${change}%.`
+    : `A bad year: tax income is down ${-change}%.`;
+};
+
+const streetRows = (state: CityState): readonly (readonly [string, string])[] => {
+  const incidents = crimeScenes(state).length;
+  return [
+    ['Condition', STREET_WORDS[streetLevel(state.neglect)] ?? ''],
+    ['Sleeping rough', homelessIn(state).toLocaleString('en-GB')],
+    ['Out of work', `${Math.round(jobless(state) * 100)}%`],
+    ['Shops shut', shutShops(state).toLocaleString('en-GB')],
+    ['Crimes being attended', String(incidents)],
+  ];
 };
 
 export const createHud = (actions: HudActions) => {
@@ -207,6 +239,9 @@ export const createHud = (actions: HudActions) => {
     element('news').textContent = state.news[0]
       ? `${dateText(state.news[0].day)}: ${state.news[0].text}`
       : 'A new borough is founded.';
+    const level = streetLevel(state.neglect);
+    element('streets').textContent = state.population === 0 ? 'Empty' : (STREET_WORDS[level] ?? '');
+    element('streets').classList.toggle('loss', level >= 2);
     element('rescued').textContent = state.tally.rescued.toLocaleString('en-GB');
     element('rebuilt').textContent = state.tally.rebuilt.toLocaleString('en-GB');
     chance.checked = state.disasters;
@@ -308,6 +343,8 @@ export const createHud = (actions: HudActions) => {
   element('finances-close').addEventListener('click', () => showFinances(false));
   const tax = element<HTMLInputElement>('tax');
   tax.addEventListener('input', () => actions.setTax(Number(tax.value)));
+  const care = element<HTMLInputElement>('care');
+  care.addEventListener('input', () => actions.setCare(Number(care.value)));
   const offers = LOANS.map(({ amount, from }) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -330,13 +367,20 @@ export const createHud = (actions: HudActions) => {
         : state.taxRate < 9
           ? 'Low taxes attract people and business.'
           : 'A fair rate.';
+    if (document.activeElement !== care || state.autoMayor) care.value = String(state.care);
+    care.disabled = state.autoMayor;
+    element('care-level').textContent = `${state.care}%`;
+    element('care-note').textContent = careNote(state.care);
+    element('economy').textContent = economyText(state);
     const lines: readonly (readonly [string, number])[] = [
       ['Taxes', budget.tax],
       ['Government grant', budget.grant],
       ['Schools and services', -budget.people],
+      ['Street services', -budget.streets],
       ['Emergency stations', -budget.stations],
       ['Roads', -budget.roads],
       ['Parks', -budget.parks],
+      ['Disaster repairs', -budget.repairs],
       ['Loan payments', -budget.loans],
     ];
     element('budget').replaceChildren(
@@ -404,7 +448,18 @@ export const createHud = (actions: HudActions) => {
     target.replaceChildren(...items);
   };
   /** What people need, and what has just been built because of it. */
-  const updateReport = (needs: readonly Entry[], plans: readonly Entry[]): void => {
+  const updateReport = (state: CityState, needs: readonly Entry[], plans: readonly Entry[]): void => {
+    element('street-life').replaceChildren(
+      ...streetRows(state).map(([label, value]) => {
+        const row = document.createElement('div');
+        const name = document.createElement('dt');
+        const detail = document.createElement('dd');
+        name.textContent = label;
+        detail.textContent = value;
+        row.append(name, detail);
+        return row;
+      }),
+    );
     fill('needs', needs, 'Nobody is going short at the moment.');
     fill('plans', plans, 'Nothing planned recently. Turn on the automatic mayor, or build it yourself.');
   };

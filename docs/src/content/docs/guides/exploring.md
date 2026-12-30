@@ -38,8 +38,10 @@ line to go there. If you run the city yourself, use it to decide what to build n
 
 ## Finances
 
-**Finances** shows what the city earns and spends each day. If you run the city, you can set the tax rate, borrow, and pay
-loans off early. The automatic mayor sets the rate otherwise. You cannot go bankrupt.
+**Finances** shows what the city earns and spends each day. It also shows whether the economy is
+doing well or badly. If you run the city, you can set the tax rate, decide how much to spend on street services, borrow, and pay
+loans off early. Otherwise the automatic mayor does it. You cannot go bankrupt, but unpaid bills and cuts show up as
+[tents, rubbish and crime](../../reference/streets/).
 
 ## Controls along the bottom
 

@@ -33,7 +33,9 @@ export const COST = {
 export const serviceCost = (service: Service): number => (service === 'launch' ? COST.launch : COST.service);
 
 export const capacity = (lot: Lot): number =>
-  lot.status === 'active' || lot.status === 'burning' ? (CAPACITY[lot.zone][lot.level] ?? 0) : 0;
+  !lot.shut && (lot.status === 'active' || lot.status === 'burning')
+    ? (CAPACITY[lot.zone][lot.level] ?? 0)
+    : 0;
 
 const total = (lots: readonly Lot[], zone: Zone): number =>
   lots.reduce((sum, lot) => (lot.zone === zone ? sum + capacity(lot) : sum), 0);

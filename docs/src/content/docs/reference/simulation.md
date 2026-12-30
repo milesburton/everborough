@@ -72,14 +72,26 @@ A plot needs a road in front of it to be built on or upgraded. If its road is de
 
 ## Money
 
+Cities are meant to struggle. In four test games, income fell short on more than a third of days.
+
 | Each day | Amount |
 | --- | --- |
 | Government grant | +£8 |
-| Tax from each resident or job, at the usual 10% | +£0.02 |
-| Everyday services for each resident | −£0.014 |
+| Tax from each resident or job, at the usual 10% | +£0.02, more or less with the economy |
+| Schools and services for each resident | −£0.014 in a small town, rising to −£0.021 in a big city |
+| Street services for each resident | Nothing in a small town, rising to −£0.0075 in a big city |
 | Each station | −£3 |
 | Each park | −£0.40 |
 | Each road tile | −£0.03 |
+| Each wrecked building | −£1.50 |
+| Each broken road tile | −£2 |
+
+"Small" means under 600 people and "big" means over 14,000. In between, costs rise smoothly.
+
+### Good years and bad
+
+The economy moves slowly between slump and boom. In a big city, tax income can be up to 23% above or below normal, and a slump also
+puts more pressure on the streets. Small towns do not notice. The Finances panel shows how the year is going.
 
 ### Taxes
 
@@ -97,14 +109,14 @@ a scale from −1 to 1. High taxes slow a city rather than emptying it.
 Up to two at a time, paid back over three years with 8% interest in total. A loan can be paid off early. On a day the city
 cannot afford, the payment waits, with no penalty.
 
-### A gentle safety net
+### A safety net, but not a soft one
 
-Money should never end a game:
+Money never ends a game, but running out has consequences:
 
-- Running costs cannot push the city into debt.
+- Running costs cannot push the city into debt. Bills that go unpaid show up on the streets instead.
 - A town that has run dry gets a £2,500 grant, at most once a year.
-- The automatic mayor raises taxes slightly when money is tight and cuts them when there is plenty. It may take one small
-  loan for an essential station.
+- The automatic mayor cuts street services first, then raises taxes to 13% at most. When money returns, the streets come first.
+  It may borrow for an essential station or the launch site.
 
-Four cities left alone for 17 years all grew past 26,000 people. Between them they needed one grant. The rules are in
-`src/sim/finance.ts`.
+Four test cities, left alone from start to finish, all reached the end of [the story](../../reference/story/). The rules are in
+`src/sim/finance.ts`. See [Life on the streets](../../reference/streets/) for what cuts do.

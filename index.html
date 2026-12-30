@@ -23,6 +23,7 @@
         <dl>
           <div><dt>Population</dt><dd id="population"></dd></div>
           <div><dt>Funds</dt><dd><span id="funds"></span> <small id="balance"></small></dd></div>
+          <div><dt>Streets</dt><dd id="streets"></dd></div>
           <div><dt>Rescued</dt><dd id="rescued"></dd></div>
           <div><dt>Rebuilt</dt><dd id="rebuilt"></dd></div>
         </dl>
@@ -49,6 +50,8 @@
         <button type="button" id="report-close" aria-label="Close the city report">×</button>
         <h3>What people need</h3>
         <ul id="needs"></ul>
+        <h3>Life on the streets</h3>
+        <dl id="street-life"></dl>
         <h3>Why the city is growing</h3>
         <ul id="plans"></ul>
       </section>
@@ -59,6 +62,10 @@
         <label for="tax">Tax rate <strong id="tax-rate"></strong></label>
         <input type="range" id="tax" min="5" max="15" step="1" aria-describedby="tax-note" />
         <p id="tax-note"></p>
+        <label for="care">Street services <strong id="care-level"></strong></label>
+        <input type="range" id="care" min="0" max="150" step="25" aria-describedby="care-note" />
+        <p id="care-note"></p>
+        <p id="economy"></p>
         <dl id="budget"></dl>
         <h3>Loans</h3>
         <p>Paid back over three years, with 8% interest in total.</p>

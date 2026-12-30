@@ -121,6 +121,14 @@ const grey = (mesh: Mesh): Mesh => ({
     (c) => ((c[0] as number) > (c[2] as number) * 1.8 ? [0.8, 0.8, 0.8] : c),
   ),
 });
+/** Keeps the shading but drops the colour, so the view can tint it. */
+const neutral = (mesh: Mesh): Mesh => {
+  const light = Array.from({ length: mesh.color.length / 3 }, (_, i) =>
+    Math.max(...mesh.color.slice(i * 3, i * 3 + 3)),
+  );
+  const most = light.reduce((a, b) => Math.max(a, b), 0.01);
+  return { ...mesh, color: light.flatMap((c) => Array(3).fill(0.25 + (0.75 * c) / most) as number[]) };
+};
 const stack = async (parts: readonly (readonly [string, number])[]): Promise<Mesh> =>
   join(...(await Promise.all(parts.map(async ([name, y]) => raise(await plainModel(name), y)))));
 
@@ -192,12 +200,12 @@ const models: Readonly<Record<string, Mesh>> = {
   ),
   bomber: bomberPart('body'),
   'bomber-propeller': bomberPart('propeller'),
-  'tent-small': await plainModel('tent_smallOpen'),
-  'tent-large': await plainModel('tent_detailedClosed'),
+  'tent-small': neutral(await plainModel('tent_smallOpen')),
+  'tent-large': neutral(await plainModel('tent_detailedClosed')),
   dumpster: centre(await kenney('/dumpster.glb', keep)),
-  box: centre(await kenney('/box.glb', keep)),
+  box: neutral(centre(await kenney('/box.glb', keep))),
   tyre: centre(await kenney('/debris-tire.glb', keep)),
-  scrap: centre(await kenney('/debris-plate-a.glb', keep)),
+  scrap: neutral(centre(await kenney('/debris-plate-a.glb', keep))),
   'garbage-truck': centre(await kenney('/garbage-truck.glb', keep)),
   jet: raise(
     centre(turn(bake(readModel(jet.document), jet.sample, plain, true), ([x, y, z]) => [-z, y, x], 0.02)),

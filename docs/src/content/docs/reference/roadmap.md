@@ -14,6 +14,8 @@ description: What is done and what could come next.
 7. Goals, wildfires, and earthquakes that tear the city open
 8. Taxes and loans
 9. The story, from village to wilderness and back
+10. Water bombers
+11. Good and bad years, and streets that decline when money runs out
 
 ## Next
 
@@ -22,7 +24,6 @@ description: What is done and what could come next.
 ## Later
 
 - Power and water
-- Crime, so the police have more to do
 - Curved roads and more varied street plans
 - Sound
 - The alien saucer, if it can be made to fit

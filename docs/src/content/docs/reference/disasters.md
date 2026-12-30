@@ -82,7 +82,7 @@ them yourself, at any size.
 | Service | Mayor considers the first at | Vehicles | Job |
 | --- | --- | --- | --- |
 | Fire station | 180 people | 3 fire engines | Put out fires |
-| Police station | 600 | 2 police cars | Attend each scene. Having police nearby raises land value |
+| Police station | 600 | 2 police cars | Attend each scene, and crimes. Having police nearby raises land value |
 | Hospital | 900 | 2 ambulances | Rescue people from rubble |
 | Army base | 2,500 | 2 trucks, 4 diggers | Rescue people, mend roads and clear rubble |
 | Air base | 4,000 | 2 helicopters, 2 jets | Helicopters drop water on fierce fires and wildfires. The jets have nothing to do yet |

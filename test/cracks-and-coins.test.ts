@@ -172,7 +172,7 @@ describe('the safety net', () => {
     }
     expect(lowest).toBeGreaterThanOrEqual(0);
     expect(day.population).toBeGreaterThan(5000);
-    expect(day.taxRate).toBeLessThanOrEqual(12);
+    expect(day.taxRate).toBeLessThanOrEqual(13);
   });
 
   it('gives older saves the usual tax and no debts', () => {

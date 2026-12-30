@@ -78,27 +78,27 @@ export const GOALS: readonly Goal[] = [
     reward: 3000,
     progress: ({ tally }) => [tally.rebuilt, 5],
   },
-  people(3000, 'A large town', 5000),
+  people(3000, 'A large town', 3000),
   {
     id: 'towers',
     title: 'A skyline of 5 towers',
-    reward: 6000,
+    reward: 3000,
     progress: (state) => [finished(state, 'residential', 4) + finished(state, 'commercial', 4), 5],
   },
   {
     id: 'care',
     title: 'Every service within reach of 95% of 5,000 people',
-    reward: 8000,
+    reward: 4000,
     progress: (state) =>
       state.population < 5000
         ? [0, 95]
         : [Math.min(...COVERS.map((service) => protectedBy(state, service))), 95],
   },
-  people(10000, 'A city', 10000),
+  people(10000, 'A city', 5000),
   {
     id: 'content',
     title: 'Fewer than 3 unmet needs in a city of 10,000',
-    reward: 12000,
+    reward: 6000,
     progress: (state) => [
       state.population >= 10000 &&
       needsOf(surveyDistricts(state)).filter((need) => need.people > 300).length < 3
@@ -107,7 +107,7 @@ export const GOALS: readonly Goal[] = [
       1,
     ],
   },
-  people(25000, 'A great city', 25000),
+  people(25000, 'A great city', 10000),
 ];
 
 export const isMet = (goal: Goal, state: CityState): boolean => {

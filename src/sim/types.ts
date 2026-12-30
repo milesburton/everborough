@@ -61,6 +61,8 @@ export interface Lot extends LotSite {
   readonly damage?: number;
   /** People waiting to be rescued from the rubble. */
   readonly trapped?: number;
+  /** A shop that has closed because the area is run down. */
+  readonly shut?: true;
 }
 
 export type UnitKind =
@@ -221,6 +223,10 @@ export interface CityState {
   /** Percent. */
   readonly taxRate: number;
   readonly loans: readonly Loan[];
+  /** Spending on street services, as a percentage of the usual. */
+  readonly care: number;
+  /** How far street services have fallen behind, 0 to 1. */
+  readonly neglect: number;
   /** The day of the last emergency grant. */
   readonly rescued?: number;
   /** Goals met, by id. */
@@ -247,6 +253,7 @@ export type Command =
   | { readonly type: 'setAutoMayor'; readonly enabled: boolean }
   | { readonly type: 'invite' }
   | { readonly type: 'setTax'; readonly rate: number }
+  | { readonly type: 'setCare'; readonly percent: number }
   | { readonly type: 'takeLoan'; readonly amount: number }
   | { readonly type: 'repayLoan'; readonly loan: number }
   | { readonly type: 'setWeather'; readonly kind: WeatherKind }

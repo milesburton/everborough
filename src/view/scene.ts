@@ -22,6 +22,7 @@ import { createAtmosphere } from './materials.ts';
 import { createOverlay } from './overlay.ts';
 import { createResponse } from './response.ts';
 import { createSky } from './sky.ts';
+import { createStreets } from './streets.ts';
 import { createTraffic } from './traffic.ts';
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -45,6 +46,7 @@ export const createView = async (
   const ground = createGround(world.terrain.seed, atmosphere);
   const city = createCityView(models, world.terrain, ground);
   const traffic = createTraffic(models, world.terrain);
+  const streets = createStreets(models, world.terrain);
   const effects = createEffects(atmosphere);
   const response = createResponse(models, world.terrain, atmosphere, effects.dot);
   const sky = createSky(scene, atmosphere);
@@ -55,6 +57,7 @@ export const createView = async (
     ground.group,
     city.group,
     traffic.group,
+    streets.group,
     effects.group,
     response.group,
     faults.group,
@@ -89,6 +92,7 @@ export const createView = async (
     const distance = view.camera.position.distanceTo(view.controls.target);
     atmosphere.uCentre.value.copy(view.controls.target);
     city.update(state);
+    streets.update(state);
     traffic.update(state, moving ? dt : 0);
     const pixels = renderer.domElement.height * 1.45;
     const flash = effects.update(state, dt, { distance, pixels });

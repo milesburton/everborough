@@ -14,9 +14,9 @@ licence file in each Kenney download was checked on 29 December 2026.
 | [City Kit (Suburban)](https://opengameart.org/content/city-kit-suburban) | 2.0 | Houses |
 | [City Kit (Commercial)](https://opengameart.org/content/city-kit-commercial) | 2.1 | Shops, offices, flats and towers |
 | [City Kit (Industrial)](https://opengameart.org/content/city-kit-industrial) | 2.0 | Factories, solar panels and wind turbines |
-| [City Kit (Roads)](https://opengameart.org/content/city-kit-roads) | 2.2 | Roads, bridges, lamps and building sites |
-| [Car Kit](https://opengameart.org/content/car-kit) | 3.1 | Traffic |
-| [Nature Kit](https://opengameart.org/content/nature-kit) | 2.1 | Trees and rocks |
+| [City Kit (Roads)](https://opengameart.org/content/city-kit-roads) | 2.2 | Roads, bridges, lamps, building sites and skips |
+| [Car Kit](https://opengameart.org/content/car-kit) | 3.1 | Traffic, bin lorries, boxes, tyres and scrap |
+| [Nature Kit](https://opengameart.org/content/nature-kit) | 2.1 | Trees, rocks and tents |
 | [Tower Defense Kit](https://opengameart.org/content/tower-defense-kit) | 2.1 | Alien saucer and beam, not used at the moment |
 | [Space Kit (remade)](https://opengameart.org/content/space-kit-remade) | 2.0 | Rocket and launch site |
 

@@ -17,12 +17,12 @@ Reaching one pays its reward and the next appears.
 | 1,000 people | £2,500 |
 | Industry employing 500 people | £2,000 |
 | Rebuild 5 buildings after disasters | £3,000 |
-| 3,000 people | £5,000 |
-| 5 towers | £6,000 |
-| Every service within reach of 95% of 5,000 people | £8,000 |
-| 10,000 people | £10,000 |
-| Fewer than 3 unmet needs in a city of 10,000 | £12,000 |
-| 25,000 people | £25,000 |
+| 3,000 people | £3,000 |
+| 5 towers | £3,000 |
+| Every service within reach of 95% of 5,000 people | £4,000 |
+| 10,000 people | £5,000 |
+| Fewer than 3 unmet needs in a city of 10,000 | £6,000 |
+| 25,000 people | £10,000 |
 
 Goals count in a city run by the automatic mayor too. A city saved before goals existed starts with those it has already met
 ticked off, without payment.

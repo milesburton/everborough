@@ -90,6 +90,7 @@ const hud = createHud({
   setAutoMayor: (enabled) => send({ type: 'setAutoMayor', enabled }),
   undo: () => builder?.undo(),
   setTax: (rate) => send({ type: 'setTax', rate }),
+  setCare: (percent) => send({ type: 'setCare', percent }),
   takeLoan: (amount) => send({ type: 'takeLoan', amount }),
   invite: () => send({ type: 'invite' }),
   repayLoan: (loan) => send({ type: 'repayLoan', loan }),
@@ -180,6 +181,7 @@ const start = async (): Promise<void> => {
   const reportNeeds = (): void => {
     const needs = needsOf(surveyDistricts(state)).slice(0, 5);
     hud.updateReport(
+      state,
       needs.map((need) => ({ text: needText(state.seed, need), x: need.x, z: need.z })),
       state.news
         .filter((item) => item.plan)

@@ -5,6 +5,7 @@ import { hasRoad } from './lots.ts';
 import { appeal } from './needs.ts';
 import { clamp, hash } from './random.ts';
 import { crewsAt } from './response.ts';
+import { shopToday } from './streets.ts';
 import type { Cause, CityState, Lot } from './types.ts';
 import { damageTo } from './weather.ts';
 import { dampness } from './wildfire.ts';
@@ -16,7 +17,7 @@ const DATED_DAYS = 900;
 const CLEARING_DAYS = 160;
 
 const startBuilding = (lot: Lot, level: number, state: CityState, work?: Lot['work']): Lot => {
-  const { cause: _, heat: __, damage: ___, trapped: ____, work: _____, ...rest } = lot;
+  const { cause: _, heat: __, damage: ___, trapped: ____, work: _____, shut: ______, ...rest } = lot;
   return {
     ...rest,
     level,
@@ -30,7 +31,7 @@ const startBuilding = (lot: Lot, level: number, state: CityState, work?: Lot['wo
 
 /** Everyone has gone. The building stands empty until it falls. */
 const abandon = (state: CityState, lot: Lot): Lot => {
-  const { cause: _, heat: __, damage: ___, trapped: ____, ...rest } = lot;
+  const { cause: _, heat: __, damage: ___, trapped: ____, shut: _____, ...rest } = lot;
   return { ...rest, status: 'abandoned', progress: lot.status === 'ruined' ? 0.6 : 0, since: state.day };
 };
 
@@ -51,7 +52,8 @@ const burn = (state: CityState, lot: Lot): Lot => {
   if (damage >= 1) return wreck(state, lot, lot.cause ?? 'fire');
   if (heat > 0) return { ...lot, heat, damage };
   const { heat: _, damage: __, cause: ___, ...rest } = lot;
-  return { ...rest, status: 'active', since: state.day };
+  // A half-built site still has to be finished.
+  return { ...rest, status: lot.progress < 1 ? 'building' : 'active', since: state.day };
 };
 
 const clear = (state: CityState, lot: Lot): Lot => {
@@ -107,6 +109,8 @@ export const growLot = (
       const cleaner = greening(state, lot);
       if (cleaner > 0 && hash(state.seed, state.day, lot.id, 404) < cleaner)
         return { ...startBuilding(lot, lot.level, state, 'greened'), green: true };
+      const trading = shopToday(state, lot);
+      if (trading !== lot || lot.shut) return trading;
       const next = lot.level + 1;
       const settled = state.day - lot.since > SETTLED_DAYS;
       const dated = state.day - lot.since > DATED_DAYS && lot.zone !== 'park' && lot.zone !== 'service';
