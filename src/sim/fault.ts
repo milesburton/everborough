@@ -64,8 +64,19 @@ export const cellsOpening = ({ seed, day, fault }: CityState): ReadonlySet<numbe
 export const isSplit = (opening: ReadonlySet<number>, lot: Lot): boolean =>
   opening.size > 0 && cellsOf(lot).some((cell) => opening.has(cell));
 
+const roadSets = new WeakMap<readonly number[], ReadonlySet<number>>();
+/** The roads as a set, built once for each road list. */
+const roadSet = (roads: readonly number[]): ReadonlySet<number> => {
+  const found = roadSets.get(roads);
+  if (found) return found;
+  const set = new Set(roads);
+  roadSets.set(roads, set);
+  return set;
+};
+
 /** Roads that can be driven on. */
 export const openRoads = ({ roads, broken }: Pick<CityState, 'roads' | 'broken'>): ReadonlySet<number> => {
+  if (broken.length === 0) return roadSet(roads);
   const open = new Set(roads);
   for (const { cell } of broken) open.delete(cell);
   return open;

@@ -116,20 +116,47 @@ const weatherUse = (climate: Pick<CityState, 'day' | 'weather'>, utility: Utilit
   return utility === 'water' ? 1 + 0.4 * cold + 0.35 * heat : 1;
 };
 /** What rationing leaves in use. Closed workplaces still need a little. */
-const saving = (rationing: CityState['rationing'], lot: Lot, utility: Utility): number => {
+const saving = (rationing: CityState['rationing'], isHome: boolean, utility: Utility): number => {
   if (rationing === 0 || utility === 'refuse') return 1;
-  return rationing === 2 && lot.zone !== 'residential' ? 0.25 : 0.9;
+  return rationing === 2 && !isHome ? 0.25 : 0.9;
 };
 /** What a building needs today. */
 export const needOf = (
   state: Pick<CityState, 'day' | 'weather' | 'rationing'>,
   lot: Lot,
   utility: Utility,
-): number => useOf(lot, utility) * weatherUse(state, utility) * saving(state.rationing, lot, utility);
+): number =>
+  useOf(lot, utility) *
+  weatherUse(state, utility) *
+  saving(state.rationing, lot.zone === 'residential', utility);
+
+interface Survey {
+  readonly homes: Readonly<Record<Utility, number>>;
+  readonly work: Readonly<Record<Utility, number>>;
+  readonly plants: readonly Lot[];
+}
+const surveys = new WeakMap<readonly Lot[], Survey>();
+/** Totals for a set of buildings. They are asked for many times a day, so they are only added up once. */
+const survey = (lots: readonly Lot[]): Survey => {
+  const found = surveys.get(lots);
+  if (found) return found;
+  const homes = { power: 0, water: 0, refuse: 0 };
+  const work = { power: 0, water: 0, refuse: 0 };
+  for (const lot of lots) {
+    if (capacity(lot) === 0) continue;
+    const total = lot.zone === 'residential' ? homes : work;
+    for (const utility of UTILITIES) total[utility] += useOf(lot, utility);
+  }
+  const result = { homes, work, plants: lots.filter((lot) => isPlant(lot.service)) };
+  surveys.set(lots, result);
+  return result;
+};
 
 /** What the city uses on an ordinary day, which is what plants are planned for. */
-export const usualNeed = ({ lots }: Pick<CityState, 'lots'>, utility: Utility): number =>
-  lots.reduce((sum, lot) => sum + useOf(lot, utility), 0);
+export const usualNeed = ({ lots }: Pick<CityState, 'lots'>, utility: Utility): number => {
+  const { homes, work } = survey(lots);
+  return homes[utility] + work[utility];
+};
 
 export interface Supply {
   readonly need: number;
@@ -144,7 +171,7 @@ export interface Supply {
 }
 
 const plantsFor = (lots: readonly Lot[], utility: Utility, planned: boolean): readonly Lot[] =>
-  lots.filter(
+  survey(lots).plants.filter(
     (lot) =>
       lot.service !== undefined &&
       PLANTS[utility].includes(lot.service) &&
@@ -171,7 +198,11 @@ export const onGrace = ({ day, grace }: Pick<CityState, 'day' | 'grace'>): boole
 const spareNextDoor = (state: CityState): number => 1 - 0.8 * coldness(state) - 0.4 * heatOf(state);
 
 const measure = (state: CityState, utility: Utility): Supply => {
-  const need = state.lots.reduce((sum, lot) => sum + needOf(state, lot, utility), 0);
+  const { homes, work } = survey(state.lots);
+  const need =
+    weatherUse(state, utility) *
+    (homes[utility] * saving(state.rationing, true, utility) +
+      work[utility] * saving(state.rationing, false, utility));
   const own = ownSupply(state, utility);
   const region = Math.min(REGION[utility], need);
   const gap = Math.max(0, need - region - own);
@@ -231,7 +262,9 @@ export const isFreezing = (state: Pick<CityState, 'seed' | 'day' | 'weather'>, l
   return Boolean(lot.dark) || hash(state.seed, state.weather.since, lot.id, 984) < cold * 0.09;
 };
 export const peopleInTheCold = (state: Pick<CityState, 'seed' | 'day' | 'weather' | 'lots'>): number =>
-  state.lots.reduce((sum, lot) => (isFreezing(state, lot) ? sum + capacity(lot) : sum), 0);
+  coldness(state) === 0
+    ? 0
+    : state.lots.reduce((sum, lot) => (isFreezing(state, lot) ? sum + capacity(lot) : sum), 0);
 
 /** How much shortages add to neglect: bins overflow, and dark or dry districts empty out. */
 export const hardship = (state: CityState): number => {

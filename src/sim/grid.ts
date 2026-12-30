@@ -3,7 +3,7 @@ import { districtOf } from './needs.ts';
 import { clamp, hash } from './random.ts';
 import { riverDistance } from './terrain.ts';
 import type { CityState, Lot, Outage, Service } from './types.ts';
-import { needOf, suppliesOf } from './utilities.ts';
+import { needOf, suppliesOf, useOf } from './utilities.ts';
 import { coldness, floodReach, heatOf, isExtreme } from './weather.ts';
 
 /** Plants that weather can put out of action, and what it costs to protect each one. */
@@ -49,7 +49,7 @@ const failure = (state: CityState, lot: Lot): Outage | undefined => {
 /** Weather stops some plants, and engineers bring others back. */
 export const stepPlants = (state: CityState): readonly Lot[] => {
   if (isEnding(state)) return state.lots;
-  return state.lots.map((lot) => {
+  const lots = state.lots.map((lot) => {
     if (!isExposed(lot)) return lot;
     if (lot.outage && (state.day < lot.outage.until || isFlooded(state, lot))) return lot;
     const outage = lot.outage ? undefined : failure(state, lot);
@@ -58,6 +58,8 @@ export const stepPlants = (state: CityState): readonly Lot[] => {
     const { outage: _, ...working } = lot;
     return working;
   });
+  // Keeping the same list lets later steps reuse what has been worked out about it.
+  return lots.some((lot, i) => lot !== state.lots[i]) ? lots : state.lots;
 };
 
 /** Rolling cuts can cover this much of a shortage. Beyond it, the grid itself starts to give way. */
@@ -69,7 +71,7 @@ const BLACK_START = 8;
 const EACH_DISTRICT = 2;
 
 const suppliedDistricts = (state: CityState): readonly number[] => [
-  ...new Set(state.lots.filter((lot) => needOf(state, lot, 'power') > 0).map(districtOf)),
+  ...new Set(state.lots.filter((lot) => useOf(lot, 'power') > 0).map(districtOf)),
 ];
 
 export interface Grid {
@@ -114,7 +116,7 @@ const rollingCuts = (state: CityState): readonly number[] => {
   const { need, short } = suppliesOf(state).power;
   if (short <= 0) return [];
   const districts = Map.groupBy(
-    state.lots.filter((lot) => needOf(state, lot, 'power') > 0),
+    state.lots.filter((lot) => useOf(lot, 'power') > 0),
     districtOf,
   );
   const stations = state.lots.filter((lot) => lot.service === 'substation' && lot.status === 'active');
@@ -149,7 +151,7 @@ export const switchPower = (state: CityState): readonly Lot[] => {
   const off = districtsOff(state);
   if (off.size === 0 && !state.lots.some((lot) => lot.dark)) return state.lots;
   return state.lots.map((lot) => {
-    const dark = off.has(districtOf(lot)) && needOf(state, lot, 'power') > 0;
+    const dark = off.has(districtOf(lot)) && useOf(lot, 'power') > 0;
     if (dark === Boolean(lot.dark)) return lot;
     if (dark) return { ...lot, dark: true };
     const { dark: _, ...lit } = lot;
