@@ -91,7 +91,7 @@ const step = (seed: number, unit: Unit, flight: Flight, tiles: number): Unit => 
   };
   const tooTight = flight.stage !== 'scoop' && gapTo(pivot, goal) < TURN_RADIUS * 0.95;
   const most = tiles / TURN_RADIUS;
-  const emptying = flight.stage === 'drop';
+  const emptying = flight.stage === 'drop' && unit.mode !== 'back';
   const turn = tooTight || emptying ? 0 : Math.max(-most, Math.min(most, off));
   const heading = wrapped(flight.heading + turn);
   const x = unit.x + Math.cos(heading) * tiles;

@@ -114,6 +114,12 @@ describe('water bombers', () => {
     expect(planes(story.at(-1) as CityState)).toHaveLength(0);
   });
 
+  it('leave even when the fire goes out in the middle of a drop', () => {
+    const at = story.findIndex((day) => planes(day).some((plane) => plane.flight?.stage === 'drop'));
+    const { disaster: _, ...out } = { ...(story[at] as CityState), blazes: [] };
+    expect(planes(advance(out, world, 60))).toHaveLength(0);
+  });
+
   it('keep clear of bridges while they are low', () => {
     const roads = new Set(city.roads);
     const crossings = city.roads.filter((cell) => world.terrain.cells[cell] === 'water');
