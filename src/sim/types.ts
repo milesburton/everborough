@@ -230,6 +230,8 @@ export interface CityState {
   readonly funds: number;
   readonly autoMayor: boolean;
   readonly roads: readonly number[];
+  /** Roads that join corner to corner. See network.ts. Cities without any leave this out. */
+  readonly diagonals?: readonly number[];
   readonly lots: readonly Lot[];
   readonly population: number;
   readonly jobs: { readonly commercial: number; readonly industrial: number };
@@ -289,7 +291,12 @@ export interface CityState {
 
 /** Everything that changes the city goes through a command, whoever sends it. */
 export type Command =
-  | { readonly type: 'buildRoad'; readonly cells: readonly number[]; readonly why?: Reason }
+  | {
+      readonly type: 'buildRoad';
+      readonly cells: readonly number[];
+      readonly diagonals?: readonly number[];
+      readonly why?: Reason;
+    }
   | { readonly type: 'zone'; readonly sites: readonly LotSite[]; readonly zone: Zone; readonly why?: Reason }
   | {
       readonly type: 'rezone';
@@ -299,7 +306,12 @@ export type Command =
     }
   | { readonly type: 'demolish'; readonly cells: readonly number[] }
   | { readonly type: 'placeService'; readonly site: LotSite; readonly service: Service }
-  | { readonly type: 'cancelBuild'; readonly roads: readonly number[]; readonly lots: readonly number[] }
+  | {
+      readonly type: 'cancelBuild';
+      readonly roads: readonly number[];
+      readonly diagonals?: readonly number[];
+      readonly lots: readonly number[];
+    }
   | { readonly type: 'setAutoMayor'; readonly enabled: boolean }
   | { readonly type: 'invite' }
   | { readonly type: 'setTax'; readonly rate: number }

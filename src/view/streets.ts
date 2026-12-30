@@ -1,13 +1,14 @@
 import { Group } from 'three';
 import { GRID } from '../config.ts';
+import { type Neighbours, neighboursIn } from '../sim/network.ts';
 import { hash, pick } from '../sim/random.ts';
 import { homelessIn, surveyStreets } from '../sim/streets.ts';
 import type { Terrain } from '../sim/terrain.ts';
 import type { CityState } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
-import { onLot } from './city.ts';
 import { createInstances, type Placement } from './instances.ts';
-import { EAST, NORTH, openings, SOUTH, WEST } from './roads.ts';
+import { DIAGONAL_WAYS, EAST, NORTH, openings, SOUTH, WEST } from './roads.ts';
+import { onLot } from './stance.ts';
 
 /** One tent stands for this many people. */
 const PEOPLE_PER_TENT = 1.6;
@@ -27,8 +28,10 @@ const RUBBISH: readonly (readonly [ModelId, number, number])[] = [
 ];
 
 /** The sides of a road tile that have pavement rather than another road. */
-const kerbs = (network: ReadonlySet<number>, cell: number) => {
+const kerbs = (network: Neighbours, cell: number) => {
   const open = openings(network, cell);
+  // The pavements of a diagonal do not line up with the sides of the tile.
+  if (open & DIAGONAL_WAYS) return [];
   return (
     [
       [EAST, KERB, 0],
@@ -46,7 +49,7 @@ export const createStreets = (models: Models, terrain: Terrain) => {
   const { seed } = terrain;
   let shown = '';
 
-  const litter = (state: CityState, network: ReadonlySet<number>): readonly Placement[] => {
+  const litter = (state: CityState, network: Neighbours): readonly Placement[] => {
     const squalor = surveyStreets(state);
     return state.roads.flatMap((cell): readonly Placement[] => {
       const [x, z] = [(cell % GRID) + 0.5, Math.floor(cell / GRID) + 0.5];
@@ -77,7 +80,7 @@ export const createStreets = (models: Models, terrain: Terrain) => {
   };
 
   /** Parks and vacant plots first, then the pavements of the roughest streets. */
-  const tents = (state: CityState, network: ReadonlySet<number>): readonly Placement[] => {
+  const tents = (state: CityState, network: Neighbours): readonly Placement[] => {
     const wanted = Math.min(MOST_TENTS, Math.round(homelessIn(state) / PEOPLE_PER_TENT));
     if (wanted === 0 || state.neglect < 0.05) return [];
     const squalor = surveyStreets(state);
@@ -130,7 +133,7 @@ export const createStreets = (models: Models, terrain: Terrain) => {
     const key = `${Math.round(state.neglect * 40)}/${state.roads.length}/${built}/${Math.round(state.population / 400)}`;
     if (key === shown) return;
     shown = key;
-    const network = new Set(state.roads);
+    const network = neighboursIn(state);
     layer.update(
       state.neglect < 0.02 || state.era === 'wild'
         ? []

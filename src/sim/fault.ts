@@ -1,4 +1,3 @@
-import { GRID } from '../config.ts';
 import { cellsOf } from './lots.ts';
 import { hash, noise } from './random.ts';
 import { cellIndex, inGrid } from './terrain.ts';
@@ -105,7 +104,3 @@ export const stepRoads = (state: CityState, opening: ReadonlySet<number>): reado
 
 /** Vehicle targets from here up are road cells, not lots. */
 export const ROAD_TARGET = 10_000_000;
-
-/** Open road next to a broken stretch, where a crew can work from. */
-export const besideRoad = (open: ReadonlySet<number>, cell: number): readonly number[] =>
-  [cell + 1, cell - 1, cell + GRID, cell - GRID].filter((next) => open.has(next));

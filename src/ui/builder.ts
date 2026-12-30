@@ -6,6 +6,7 @@ import type { createView } from '../view/scene.ts';
 const REFUSED = 0xd8432f;
 const COLOURS = {
   road: 0xffffff,
+  diagonal: 0xffffff,
   residential: 0x4fa14a,
   commercial: 0x2f7fc6,
   industrial: 0xe0a02a,
@@ -18,6 +19,7 @@ const colourOf = (tool: Tool): number => COLOURS[tool.kind === 'zone' ? tool.zon
 
 interface Work {
   readonly roads: readonly number[];
+  readonly diagonals: readonly number[];
   readonly lots: readonly number[];
 }
 
@@ -56,12 +58,15 @@ export const createBuilder = (options: BuilderOptions) => {
 
   const remember = (before: CityState, after: CityState): void => {
     const oldRoads = new Set(before.roads);
+    const oldDiagonals = new Set(before.diagonals);
     const oldLots = new Set(before.lots.map((lot) => lot.id));
     const work = {
       roads: after.roads.filter((cell) => !oldRoads.has(cell)),
+      diagonals: (after.diagonals ?? []).filter((one) => !oldDiagonals.has(one)),
       lots: after.lots.map((lot) => lot.id).filter((id) => !oldLots.has(id)),
     };
-    if (work.roads.length + work.lots.length > 0) history = [...history, work].slice(-20);
+    if (work.roads.length + work.diagonals.length + work.lots.length > 0)
+      history = [...history, work].slice(-20);
     options.undoChanged(history.length > 0);
   };
 

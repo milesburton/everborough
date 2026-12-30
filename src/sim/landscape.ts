@@ -3,10 +3,12 @@ import { clamp, fractal, hash, noise, pick, smoothstep } from './random.ts';
 
 /** Seeds below this belong to the first maps, whose river always ran west to east. Saved cities rely on them. */
 export const FIRST_VARIED_SEED = 1_000_000;
+/** Maps from here up may have a diagonal avenue. */
+export const FIRST_AVENUE_SEED = 10_000_000;
 /** The same map every time, so people testing the game can compare like with like. */
 export const TEST_SEED = 42;
 /** Turns a number from 0 to 1 into the seed of a new city. */
-export const newSeed = (roll: number): number => FIRST_VARIED_SEED + Math.floor(roll * 9_000_000);
+export const newSeed = (roll: number): number => FIRST_AVENUE_SEED + Math.floor(roll * 9_000_000);
 export const isVaried = (seed: number): boolean => seed >= FIRST_VARIED_SEED;
 
 export interface Spot {

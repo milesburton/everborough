@@ -13,6 +13,8 @@ export interface Block {
   readonly width: number;
   readonly depth: number;
   readonly roads: readonly number[];
+  /** Where an avenue cuts through. */
+  readonly diagonals?: readonly number[];
   readonly sites: readonly LotSite[];
 }
 

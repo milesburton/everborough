@@ -1,8 +1,9 @@
 import { GRID } from '../config.ts';
 import { BOMBER_SPEED, callBombers, flyBomber } from './bomber.ts';
-import { besideRoad, openRoads, ROAD_TARGET } from './fault.ts';
+import { openRoads, ROAD_TARGET } from './fault.ts';
 import { patchCentre } from './forest.ts';
 import { frontage } from './lots.ts';
+import { type Neighbours, neighboursIn } from './network.ts';
 import { crimeScenes } from './streets.ts';
 import type { CityState, Lot, Service, Unit, UnitKind } from './types.ts';
 
@@ -62,6 +63,7 @@ export const findRoute = (
   from: readonly number[],
   /** Road cells that count as arriving. */
   to: readonly number[],
+  neighbours: Neighbours = neighboursIn({ roads: [...roads] }),
 ): readonly number[] | undefined => {
   const goals = new Set(to);
   if (goals.size === 0) return undefined;
@@ -76,10 +78,8 @@ export const findRoute = (
       for (let at = cell; at !== -1; at = cameFrom.get(at) as number) path.push(at);
       return path.reverse();
     }
-    for (const step of [1, -1, GRID, -GRID]) {
-      const next = cell + step;
-      const wraps = Math.abs((next % GRID) - (cell % GRID)) > 1;
-      if (!wraps && roads.has(next) && !cameFrom.has(next)) {
+    for (const next of neighbours(cell)) {
+      if (roads.has(next) && !cameFrom.has(next)) {
         cameFrom.set(next, cell);
         queue.push(next);
       }
@@ -146,7 +146,7 @@ export const callsFor = (state: CityState): readonly Call[] => {
   const open = state.broken.length > 0 ? openRoads(state) : new Set<number>();
   // Mending starts once the ground has stopped moving, from whichever ends can be reached.
   const roadworks = (disaster?.kind === 'earthquake' && state.day - disaster.since < 9 ? [] : state.broken)
-    .map(({ cell }) => ({ cell, doors: besideRoad(open, cell) }))
+    .map(({ cell }) => ({ cell, doors: neighboursIn(state)(cell).filter((next) => open.has(next)) }))
     .filter(({ doors }) => doors.length > 0)
     .slice(0, 6);
   return [
@@ -204,7 +204,7 @@ const dispatch = (state: CityState): readonly Unit[] => {
       .map((unit) => ({ unit, gap: Math.hypot(unit.x - goal.x, unit.z - goal.z) }))
       .reduce<{ unit: Unit; gap: number } | undefined>((a, b) => (a && a.gap <= b.gap ? a : b), undefined);
     if (passing && passing.gap <= (ready?.gap ?? Number.POSITIVE_INFINITY)) {
-      const route = flies(kind) ? [] : findRoute(roads, [under(passing.unit)], doors);
+      const route = flies(kind) ? [] : findRoute(roads, [under(passing.unit)], doors, neighboursIn(state));
       if (route) return units.map((u) => (u === passing.unit ? { ...u, target, mode: 'out', route } : u));
     }
     const id = units.reduce((max, u) => Math.max(max, u.id), state.day * 100) + 1;
@@ -220,7 +220,7 @@ const dispatch = (state: CityState): readonly Unit[] => {
     }
     // If the closest station is cut off, the next few are tried.
     for (const { station } of nearest.slice(0, 4)) {
-      const route = findRoute(roads, frontage(station), doors);
+      const route = findRoute(roads, frontage(station), doors, neighboursIn(state));
       const first = route?.[0];
       if (route && first !== undefined)
         return [...units, { id, kind, home: station.id, target, mode: 'out', route, ...cellCentre(first) }];
@@ -302,7 +302,8 @@ const moveUnit = (
     return moved.route.length === 0 ? undefined : moved;
   }
   if (!stillNeeded(state, unit, target)) {
-    const route = !flies(unit.kind) && home ? findRoute(roads(), [under(unit)], frontage(home)) : [];
+    const route =
+      !flies(unit.kind) && home ? findRoute(roads(), [under(unit)], frontage(home), neighboursIn(state)) : [];
     return flies(unit.kind) || route?.length ? { ...unit, mode: 'back', route: route ?? [] } : undefined;
   }
   if (flies(unit.kind)) {
@@ -324,7 +325,11 @@ export const stepUnits = (state: CityState): readonly Unit[] => {
   const rerouted = (unit: Unit): Unit => {
     if (state.broken.length === 0 || !unit.route.some((cell) => !open.has(cell))) return unit;
     const last = unit.route.at(-1) as number;
-    return { ...unit, route: findRoute(open, [under(unit)], [last]) ?? [], mode: 'back' };
+    return {
+      ...unit,
+      route: findRoute(open, [under(unit)], [last], neighboursIn(state)) ?? [],
+      mode: 'back',
+    };
   };
   const moved = state.units
     .map(rerouted)

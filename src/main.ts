@@ -235,7 +235,7 @@ const start = async (): Promise<void> => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Escape') builder?.use(undefined);
     if (event.code === 'KeyM' && !isWilderness(state)) showLayer(layer ? undefined : lastLayer);
-    const shortcut = toolbar.forKey(event.key);
+    const shortcut = toolbar.forKey(event.key, builder?.current());
     if (shortcut) {
       hud.showBuild(true);
       builder?.use(shortcut.tool);

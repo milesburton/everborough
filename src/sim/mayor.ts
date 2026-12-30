@@ -98,7 +98,11 @@ const openBlock = (state: CityState, block: Block, wanted: Zone, why: Reason): r
   const zones = block.sites.map((site, i) => ({ site, zone: zoneFor(state, block, site, wanted, i) }));
   const kinds = [...new Set(zones.map(({ zone }) => zone))];
   return [
-    { type: 'buildRoad', cells: block.roads },
+    {
+      type: 'buildRoad',
+      cells: block.roads,
+      ...(block.diagonals ? { diagonals: block.diagonals } : {}),
+    },
     ...kinds.map(
       (zone): Command => ({
         type: 'zone',

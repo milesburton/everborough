@@ -38,12 +38,21 @@ Old and borough cities curve. Streets sweep and wind, and plots, buildings, brid
 most. Grid cities, the test map and older cities stay straight.
 
 The curve belongs to the land, not to one road. Roads you draw follow it, and the lines shown while building tell you which way they
-will run. You cannot draw a diagonal across the lines, so streets still meet at crossroads and T-junctions.
+will run.
 
 Cities already saved on varied maps curve too, unless they are grids. Nothing in them is moved, lost or rebuilt, as only the drawing
 has changed.
 
 On these maps, the mayor builds beyond a new bridge before paying for the next one.
+
+## Avenues
+
+![A diagonal avenue cutting through a town, with buildings turned to face it](../../../assets/avenue.webp)
+
+About four in five new maps have an avenue that cuts diagonally through the centre. The mayor builds it a block at a time. Plots beside
+it are turned to face it, and the odd corners left over become gardens.
+
+You can draw diagonals of your own on any map, old or new: see [Building](../../guides/building/#diagonal-roads).
 
 ## The test map
 
@@ -55,7 +64,7 @@ The city plays out the same way too, until you change something.
 ## Older cities
 
 Cities started before varied maps keep the land they were built on. Their seeds are below 1,000,000, and those seeds still use the
-first map generator. Varied maps have seeds from 1,000,000 up.
+first map generator. Varied maps have seeds from 1,000,000 up, and those from 10,000,000 up may have an avenue.
 
 ## In the code
 

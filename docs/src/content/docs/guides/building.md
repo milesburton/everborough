@@ -26,6 +26,7 @@ You mark out land and the city builds on it when there is demand, so nothing app
 | --- | --- | --- | --- |
 | 1 | Look | Drag to move, click to inspect | |
 | 2 | Road | Drag. It turns one corner if needed | £10 a tile, £60 over water |
+| 2 twice | Diagonal | Drag at a slant. It ends with a straight stretch if you drag further one way | £10 a tile, £60 over water |
 | 3 to 6 | Homes, Shops, Industry, Park | Drag over land beside a road, or click for one plot | £25 a plot |
 | 7 to 0, and − | Fire, Police, Hospital, Army, Air base | Click beside a road. Some need a larger town: see [Goals](../../reference/goals/) | £600 |
 | | Refuse, Water, Power, Substation, Solar | Click beside a road. See [Power, water and refuse](../../reference/utilities/) | £400 to £2,500 |
@@ -42,6 +43,15 @@ says why. An [overlay](../../guides/exploring/#overlays) shows which streets are
   demolish.
 - While a tool is in use, move the view with WASD, the right mouse button and the wheel. On a touch screen, use two
   fingers.
+
+## Diagonal roads
+
+Diagonals cut across the street pattern. They join any street they cross, and traffic and emergency crews use them like any other
+road.
+
+- Zone plots beside a diagonal as usual. Their buildings turn to face it and are drawn slightly smaller to fit.
+- Two diagonals cannot cross between the same four tiles. Let them meet on a tile instead.
+- Demolishing any tile of a diagonal cuts it there.
 
 ## Sharing the work
 

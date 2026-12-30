@@ -3,14 +3,16 @@ import { GRID } from '../config.ts';
 import { takesRoot } from '../sim/eras.ts';
 import { hasTree, MARGIN, patchAt, REGROWTH } from '../sim/forest.ts';
 import { districtOf } from '../sim/needs.ts';
+import { besideDiagonal, crossingPoint, endsOf, neighboursIn, type Streets } from '../sim/network.ts';
 import { clamp, hash, pick } from '../sim/random.ts';
 import { cellIndex, heightAt, inGrid, type Terrain } from '../sim/terrain.ts';
-import type { CityState, Facing, Lot, LotSite } from '../sim/types.ts';
+import type { CityState, Lot } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
 import { type Part, partsFor } from './catalog.ts';
 import type { createGround } from './ground.ts';
 import { createInstances, type Placement } from './instances.ts';
-import { EAST, NORTH, openings, SOUTH, tileFor, WEST } from './roads.ts';
+import { DIAGONAL_WAYS, EAST, NORTH, openings, SOUTH, tileFor, WAYS, WEST } from './roads.ts';
+import { layOut, onLot, stanceOf } from './stance.ts';
 
 /** Bridges stand slightly proud of the roads, so a flooded river runs beneath them. */
 export const BRIDGE_RISE = 0.05;
@@ -49,22 +51,8 @@ const buildingTint = (lot: Lot, part: Part, paint: number): number => {
   return part.structure ? paint : 0xffffff;
 };
 
-const TURNS: Readonly<Record<Facing, number>> = {
-  south: 0,
-  east: Math.PI / 2,
-  north: Math.PI,
-  west: -Math.PI / 2,
-};
-export const turnFor = (facing: Facing): number => TURNS[facing];
-
-/** Turns a position on a lot, where +z faces the road, into a position on the map. */
-export const onLot = (lot: LotSite, x: number, z: number): { readonly x: number; readonly z: number } => {
-  const [cos, sin] = [Math.cos(TURNS[lot.facing]), Math.sin(TURNS[lot.facing])];
-  return { x: lot.x + 1 + x * cos + z * sin, z: lot.z + 1 - x * sin + z * cos };
-};
-
 const lotPlacements = (models: Models, lot: Lot): readonly Placement[] => {
-  const facing = turnFor(lot.facing);
+  const { turn: facing, scale } = stanceOf(lot);
   const tint = pick(TINTS, hash(lot.id, Math.floor(lot.variant * 1e5), 701));
   return partsFor(models, lot).map((p) => ({
     model: p.model,
@@ -72,10 +60,10 @@ const lotPlacements = (models: Models, lot: Lot): readonly Placement[] => {
     // Empty buildings settle into the ground, floor by floor.
     y:
       p.structure && lot.status === 'abandoned'
-        ? 0.012 - (1 - standing(lot)) * p.scale * (models.get(p.model)?.height ?? 1)
+        ? 0.012 - (1 - standing(lot)) * p.scale * scale * (models.get(p.model)?.height ?? 1)
         : 0.012,
     turn: facing + p.turn,
-    scale: p.scale,
+    scale: p.scale * scale,
     rise: p.structure && lot.status === 'building' ? standing(lot) : 1,
     skin: hash(lot.id, Math.floor(lot.variant * 1e5), 707),
     tint: isPlant(p.model)
@@ -112,31 +100,44 @@ const roadPlacements = (
   roads: readonly number[],
   broken: CityState['broken'],
   /** The streets as they were, so crumbling ones keep their shape. */
-  streets: readonly number[] = roads,
+  streets: Streets,
 ): readonly Placement[] => {
-  const network = new Set(streets);
+  const neighbours = neighboursIn(streets);
   const torn = new Set(broken.map(({ cell }) => cell));
-  return roads.flatMap((cell): readonly Placement[] => {
-    const barriers = [EAST, NORTH, WEST, SOUTH].flatMap((side, i): readonly Placement[] => {
-      const next = cell + ([1, -GRID, -1, GRID][i] as number);
-      if (torn.has(cell) || !(openings(network, cell) & side) || !torn.has(next)) return [];
-      const turn = i % 2 === 0 ? Math.PI / 2 : 0;
-      const [dx, dz] = [
-        [0.4, 0],
-        [0, -0.4],
-        [-0.4, 0],
-        [0, 0.4],
-      ][i] as [number, number];
-      const spot = { x: (cell % GRID) + 0.5 + dx, z: Math.floor(cell / GRID) + 0.5 + dz };
-      return [-0.22, 0.22].map((off) => ({
-        model: 'roads/construction-barrier' as const,
-        x: spot.x + (dz === 0 ? 0 : off),
-        y: 0.025,
-        z: spot.z + (dx === 0 ? 0 : off),
-        turn,
-        scale: 1.5,
-      }));
+  const [standing, paved] = [new Set(roads), new Set(streets.roads)];
+  const corners = (streets.diagonals ?? [])
+    .filter((one) => endsOf(one).every((cell) => standing.has(cell) && !torn.has(cell)))
+    .flatMap((one) => {
+      const at = crossingPoint(one);
+      const isBridge = endsOf(one).every((cell) => terrain.cells[cell] === 'water');
+      return besideDiagonal(one)
+        .filter((cell) => !paved.has(cell))
+        .map((cell): Placement => {
+          const [east, south] = [cell % GRID >= at.x, Math.floor(cell / GRID) >= at.z];
+          const quarters = south ? (east ? 0 : 3) : east ? 1 : 2;
+          const y = isBridge ? 0.02 + BRIDGE_RISE : 0.014;
+          return { model: 'roads/slant-corner', ...at, y, turn: (quarters * Math.PI) / 2, scale: 1 };
+        });
     });
+  const tiles = roads.flatMap((cell): readonly Placement[] => {
+    const bits = torn.has(cell) ? 0 : openings(neighbours, cell);
+    const barriers = WAYS.filter(({ bit, cells }) => bits & bit && torn.has(cell + cells)).flatMap(
+      ({ step: [dx, dz] }) => {
+        const size = Math.hypot(dx, dz);
+        const [ux, uz] = [dx / size, dz / size];
+        const [x, z] = [(cell % GRID) + 0.5 + ux * 0.4, Math.floor(cell / GRID) + 0.5 + uz * 0.4];
+        return [-0.22, 0.22].map(
+          (off): Placement => ({
+            model: 'roads/construction-barrier',
+            x: x + uz * off,
+            y: 0.025,
+            z: z + ux * off,
+            turn: Math.atan2(ux, uz),
+            scale: 1.5,
+          }),
+        );
+      },
+    );
     if (torn.has(cell)) {
       const [cx, cz] = [(cell % GRID) + 0.5, Math.floor(cell / GRID) + 0.5];
       // A broken bridge has simply gone.
@@ -144,12 +145,22 @@ const roadPlacements = (
     }
     return [...barriers, ...roadTile(cell)];
   });
+  return [...tiles, ...corners];
 
   function roadTile(cell: number): readonly Placement[] {
-    const bits = openings(network, cell);
+    const bits = openings(neighbours, cell);
     const [x, z] = [(cell % GRID) + 0.5, Math.floor(cell / GRID) + 0.5];
     if (terrain.cells[cell] === 'water') {
       const along = bits & (EAST | WEST) ? 0 : Math.PI / 2;
+      if (bits & DIAGONAL_WAYS) {
+        const { model, quarterTurns } = tileFor(bits);
+        const deck = { x, z, turn: (quarterTurns * Math.PI) / 2, scale: 1 };
+        const span = model.replace('slant-', 'slant-bridge-') as ModelId;
+        return [
+          { ...deck, model, y: 0.02 + BRIDGE_RISE },
+          { ...deck, model: span, y: -0.51 + BRIDGE_RISE },
+        ];
+      }
       return [
         { model: 'roads/road-bridge', x, y: -0.51 + BRIDGE_RISE, z, turn: along, scale: 1 },
         { model: 'roads/road-straight', x, y: 0.012 + BRIDGE_RISE, z, turn: along, scale: 1 },
@@ -157,18 +168,25 @@ const roadPlacements = (
     }
     const tile = tileFor(bits);
     const turn = (tile.quarterTurns * Math.PI) / 2;
-    const road: Placement = { model: tile.model, x, y: 0.004, z, turn, scale: 1 };
-    const straight = tile.model === 'roads/road-straight';
-    if (straight && cell % 3 === 0) {
+    const road: Placement = {
+      model: tile.model,
+      x,
+      y: bits & DIAGONAL_WAYS ? 0.014 : 0.004,
+      z,
+      turn,
+      scale: 1,
+    };
+    const lamp = lampTurn(bits);
+    if (lamp !== undefined && cell % 3 === 0) {
       const side = 0.44;
       return [
         road,
         {
           model: 'roads/light-curved',
-          x: x + Math.sin(turn) * side,
+          x: x + Math.sin(lamp) * side,
           y: 0.02,
-          z: z + Math.cos(turn) * side,
-          turn,
+          z: z + Math.cos(lamp) * side,
+          turn: lamp,
           scale: 0.9,
         },
       ];
@@ -177,14 +195,24 @@ const roadPlacements = (
   }
 };
 
+/** Lamps stand along straight stretches. This is the way they face, or undefined where there are none. */
+const lampTurn = (bits: number): number | undefined => {
+  if (bits === (EAST | WEST)) return 0;
+  if (bits === (NORTH | SOUTH)) return Math.PI / 2;
+  const slants = WAYS.filter(({ bit }) => bits & bit);
+  const [a, b] = slants;
+  if (slants.length !== 2 || !a || !b || a.cells !== -b.cells) return undefined;
+  return Math.atan2(-a.step[1], a.step[0]);
+};
+
 export const lampPositions = (
-  roads: readonly number[],
+  streets: Streets,
   /** Districts with their power cut. */
   dark: ReadonlySet<number> = new Set(),
 ): readonly (readonly [number, number])[] => {
-  const network = new Set(roads);
-  return roads
-    .filter((cell) => cell % 3 === 0 && tileFor(openings(network, cell)).model === 'roads/road-straight')
+  const neighbours = neighboursIn(streets);
+  return streets.roads
+    .filter((cell) => cell % 3 === 0 && lampTurn(openings(neighbours, cell)) !== undefined)
     .map((cell) => [(cell % GRID) + 0.5, Math.floor(cell / GRID) + 0.5] as const)
     .filter(([x, z]) => dark.size === 0 || !dark.has(districtOf({ x, z })));
 };
@@ -292,19 +320,24 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
       )
       .map(([cell]) => plantTree(terrain.seed, cell % GRID, Math.floor(cell / GRID)));
   };
-  let shown: Pick<CityState, 'roads' | 'lots' | 'broken'> | undefined;
+  let shown: Pick<CityState, 'roads' | 'diagonals' | 'lots' | 'broken'> | undefined;
   let tornCells = '';
   let treesFor = '';
   let blazes: CityState['blazes'] | undefined;
 
   const update = (state: CityState): void => {
     const torn = state.broken.map(({ cell }) => cell).join();
-    if (shown?.roads !== state.roads || torn !== tornCells) {
-      layers.roads.update(roadPlacements(terrain, state.roads, state.broken, state.streets));
+    const isRelaid = shown?.roads !== state.roads || shown?.diagonals !== state.diagonals;
+    if (isRelaid) layOut(state);
+    if (isRelaid || torn !== tornCells) {
+      // Crumbling streets keep the shape they had.
+      const streets = state.streets ? { ...state, roads: state.streets } : state;
+      layers.roads.update(roadPlacements(terrain, state.roads, state.broken, streets));
       tornCells = torn;
     }
     const changed =
       shown === undefined ||
+      (isRelaid && Boolean(state.diagonals)) ||
       state.lots.length !== shown.lots.length ||
       state.lots.some((lot, i) => lot !== shown?.lots[i]);
     if (changed) {
@@ -313,13 +346,14 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
     }
     // Burnt woods change slowly, so they are only redrawn now and then once the fire is out.
     const season = state.scorched.length + state.reclaimed.length > 0 ? Math.floor(state.day / 20) : 0;
-    const key = `${state.roads.length}/${state.lots.length}/${state.scorched.length}/${state.reclaimed.length}/${season}`;
+    const key = `${state.roads.length}/${state.diagonals?.length}/${state.lots.length}/${state.scorched.length}/${state.reclaimed.length}/${season}`;
     if (key !== treesFor || blazes !== state.blazes) {
       blazes = state.blazes;
       const burning = new Map(state.blazes.map(({ patch, fuel }) => [patch, fuel]));
       const burnt = new Map(state.scorched.map(([patch, day]) => [patch, state.day - day]));
       const taken = new Set([
         ...state.roads,
+        ...(state.diagonals ?? []).flatMap(besideDiagonal),
         ...state.lots.flatMap(({ x, z }) =>
           [0, 1].flatMap((dx) => [0, 1].map((dz) => cellIndex(x + dx, z + dz))),
         ),

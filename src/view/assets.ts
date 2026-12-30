@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { diagonalModels } from './diagonals.ts';
 import { dequantise } from './geometry.ts';
 import { type Atmosphere, weathered } from './materials.ts';
 
@@ -101,5 +102,6 @@ export const loadModels = async (
       ]);
     }),
   );
-  return new Map(packs.flat());
+  const models = new Map(packs.flat());
+  return new Map([...models, ...diagonalModels(models)]);
 };

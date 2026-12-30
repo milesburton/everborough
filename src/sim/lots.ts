@@ -1,4 +1,5 @@
 import { GRID } from '../config.ts';
+import { diagonalBetween } from './network.ts';
 import { cellIndex, groundAt, type Terrain } from './terrain.ts';
 import type { Facing, Lot, LotSite } from './types.ts';
 
@@ -83,6 +84,24 @@ export const sitesIn = (
     for (const cell of cellsOf(site)) taken.add(cell);
     return true;
   });
+};
+
+/** A diagonal road between two points, with a straight stretch at the end if they do not line up. */
+export const diagonalPath = (
+  from: { x: number; z: number },
+  to: { x: number; z: number },
+): { readonly cells: readonly number[]; readonly diagonals: readonly number[] } => {
+  const [wide, deep] = [to.x - from.x, to.z - from.z];
+  const slant = Math.min(Math.abs(wide), Math.abs(deep));
+  const toward = (gap: number, i: number) => Math.sign(gap) * Math.min(i, Math.abs(gap));
+  const cells = Array.from({ length: Math.max(Math.abs(wide), Math.abs(deep)) + 1 }, (_, i) =>
+    cellIndex(from.x + toward(wide, i), from.z + toward(deep, i)),
+  );
+  const diagonals = cells
+    .slice(1, slant + 1)
+    .map((cell, i) => diagonalBetween(cells[i] as number, cell))
+    .filter((one) => one !== undefined);
+  return { cells, diagonals };
 };
 
 /** A road between two points with at most one corner, along the longer side first. */

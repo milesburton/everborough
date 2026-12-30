@@ -20,8 +20,9 @@ import { hash } from '../sim/random.ts';
 import { heightAt } from '../sim/terrain.ts';
 import type { CityState } from '../sim/types.ts';
 import { COOLING, TOWER_HEIGHT } from './catalog.ts';
-import { lampPositions, onLot } from './city.ts';
+import { lampPositions } from './city.ts';
 import type { Atmosphere } from './materials.ts';
+import { onLot } from './stance.ts';
 
 const random = (count: number, size: number, salt: number): Float32Array =>
   Float32Array.from({ length: count * size }, (_, i) => hash(salt, i));
@@ -199,6 +200,7 @@ export const createEffects = (atmosphere: Atmosphere) => {
   group.add(rain.mesh, snow.mesh, funnel.mesh, smoke.mesh, inferno.mesh, steam.mesh, lamps.mesh, bolt);
 
   let roads: readonly number[] = [];
+  let diagonals: CityState['diagonals'];
   let unlit = '';
   let stations = '';
   let ruins = '';
@@ -316,10 +318,11 @@ export const createEffects = (atmosphere: Atmosphere) => {
 
     const dark = new Set(state.lots.filter((lot) => lot.dark).map(districtOf));
     const cut = [...dark].join();
-    if (state.roads !== roads || cut !== unlit) {
+    if (state.roads !== roads || state.diagonals !== diagonals || cut !== unlit) {
       roads = state.roads;
+      diagonals = state.diagonals;
       unlit = cut;
-      const spots = lampPositions(roads, dark).flatMap(([x, z]) => [x, 0.56, z]);
+      const spots = lampPositions(state, dark).flatMap(([x, z]) => [x, 0.56, z]);
       lamps.mesh.geometry.setAttribute('position', new BufferAttribute(new Float32Array(spots), 3));
     }
     updateSteam(state);

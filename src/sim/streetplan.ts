@@ -1,4 +1,7 @@
 import { GRID } from '../config.ts';
+import { FIRST_AVENUE_SEED } from './landscape.ts';
+import { cellsOf, faceRoad } from './lots.ts';
+import { besideDiagonal, diagonalBetween } from './network.ts';
 import type { Block, Bridge, Plan } from './plan.ts';
 import { hash, pick } from './random.ts';
 import { cellIndex, cellX, cellZ, groundAt, inGrid, type Terrain } from './terrain.ts';
@@ -181,8 +184,60 @@ const bridgesFor = (terrain: Terrain, served: ReadonlySet<number>): readonly Bri
   return chosen.toSorted((a, b) => fromCentre(a) - fromCentre(b)).map((roads, id) => ({ id, roads }));
 };
 
+/** The tiles of the avenue that slants through the town centre, if this map has one. */
+export const avenueOf = (seed: number): readonly number[] => {
+  if (seed < FIRST_AVENUE_SEED || hash(seed, 941) < 0.2) return [];
+  const slope = hash(seed, 942) < 0.5 ? 1 : -1;
+  const shift = Math.floor(hash(seed, 943) * 13) - 6;
+  return range(-AVENUE, AVENUE + 1)
+    .map((i) => [CENTRE + i, CENTRE + shift + slope * i] as const)
+    .filter(([x, z]) => inGrid(x, z))
+    .map(([x, z]) => cellIndex(x, z));
+};
+/** How far the avenue reaches each way. */
+const AVENUE = 44;
+
+/** Cuts the avenue through a block, and turns the plots beside it to face it. */
+const withAvenue = (terrain: Terrain, block: Block, avenue: readonly number[]): Block => {
+  const { x, z, width, depth } = block;
+  const isInside = (cell: number): boolean =>
+    cellX(cell) >= x && cellX(cell) < x + width && cellZ(cell) >= z && cellZ(cell) < z + depth;
+  const ring = new Set(block.roads);
+  const diagonals = avenue
+    .slice(1)
+    .map((cell, i) => [avenue[i] as number, cell] as const)
+    .filter((pair) => pair.some(isInside) && pair.every((cell) => isInside(cell) || ring.has(cell)))
+    .map(([a, b]) => diagonalBetween(a, b))
+    .filter((one) => one !== undefined);
+  const inside = avenue.filter(isInside);
+  const beside = diagonals.flatMap(besideDiagonal);
+  if (inside.length === 0 || [...inside, ...beside].some((cell) => terrain.cells[cell] !== 'land'))
+    return block;
+  const roads = [...block.roads, ...inside];
+  const network = new Set(roads);
+  const spots = range(z, z + depth - 1).flatMap((sz) =>
+    range(x, x + width - 1).map((sx) => faceRoad(network, sx, sz)),
+  );
+  // Plots along the edge stay where they are, and any gaps beside the avenue are filled.
+  const { sites } = [...block.sites, ...spots]
+    .filter((site) => site !== undefined)
+    .reduce<{ readonly sites: readonly LotSite[]; readonly taken: ReadonlySet<number> }>(
+      (done, site) => {
+        const cells = cellsOf(site);
+        return cells.some(
+          (cell) => network.has(cell) || done.taken.has(cell) || terrain.cells[cell] !== 'land',
+        )
+          ? done
+          : { sites: done.sites.concat(site), taken: new Set([...done.taken, ...cells]) };
+      },
+      { sites: [], taken: new Set() },
+    );
+  return { ...block, roads, diagonals, sites };
+};
+
 /** The street plan of a varied map. */
 export const variedPlan = (terrain: Terrain): Plan => {
+  const avenue = avenueOf(terrain.seed);
   const blocks = ringsFor(terrain.seed)
     .map((ring) => fitted(terrain, ring))
     .filter((ring) => ring !== undefined)
@@ -196,6 +251,7 @@ export const variedPlan = (terrain: Terrain): Plan => {
         roads: ringCells(ring),
         sites: sitesOf(terrain, ring),
       }),
-    );
+    )
+    .map((block) => (avenue.length > 0 ? withAvenue(terrain, block, avenue) : block));
   return { blocks, bridges: bridgesFor(terrain, new Set(blocks.flatMap(({ roads }) => roads))) };
 };

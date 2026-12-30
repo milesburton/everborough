@@ -1,6 +1,6 @@
 import { attempt } from './commands.ts';
 import { COST } from './economy.ts';
-import { areaBetween, cellsIn, cellsOf, faceRoad, roadPath, sitesIn } from './lots.ts';
+import { areaBetween, cellsIn, cellsOf, diagonalPath, faceRoad, roadPath, sitesIn } from './lots.ts';
 import { COVERS, peopleHelped } from './needs.ts';
 import { SERVICE_NAMES } from './response.ts';
 import type { Terrain } from './terrain.ts';
@@ -8,6 +8,7 @@ import type { CityState, Command, Service, Zone } from './types.ts';
 
 export type Tool =
   | { readonly kind: 'road' }
+  | { readonly kind: 'diagonal' }
   | { readonly kind: 'zone'; readonly zone: Exclude<Zone, 'service'> }
   | { readonly kind: 'service'; readonly service: Service }
   | { readonly kind: 'demolish' };
@@ -42,6 +43,14 @@ const draft = (
       const cells = roadPath(from, to);
       return {
         command: { type: 'buildRoad', cells },
+        cells,
+        summary: count(cells.filter((cell) => !roads.has(cell)).length, 'road tile'),
+      };
+    }
+    case 'diagonal': {
+      const { cells, diagonals } = diagonalPath(from, to);
+      return {
+        command: { type: 'buildRoad', cells, diagonals },
         cells,
         summary: count(cells.filter((cell) => !roads.has(cell)).length, 'road tile'),
       };

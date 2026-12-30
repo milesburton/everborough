@@ -78,7 +78,11 @@ export const createTown = (seed: number, { terrain, plan }: World): CityState =>
   const second = others.find((block) => block.roads.some((cell) => first?.roads.includes(cell)));
   const blocks = [first, second].filter((block) => block !== undefined);
   const commands = blocks.flatMap((block, b): readonly Command[] => [
-    { type: 'buildRoad', cells: block.roads },
+    {
+      type: 'buildRoad',
+      cells: block.roads,
+      ...(block.diagonals ? { diagonals: block.diagonals } : {}),
+    },
     {
       type: 'zone',
       zone: b === 0 ? 'commercial' : 'residential',

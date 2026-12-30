@@ -7,7 +7,11 @@ import { cellsOf, hasRoad } from '../src/sim/lots.ts';
 import { layoutOf } from '../src/sim/streetplan.ts';
 import { alongFairway, cellIndex, fairway, riverDistance } from '../src/sim/terrain.ts';
 
-const SEEDS = Array.from({ length: 60 }, (_, i) => newSeed((i * 0.618034) % 1));
+/** New maps, and some from before avenues. */
+const SEEDS = Array.from(
+  { length: 60 },
+  (_, i) => newSeed((i * 0.618034) % 1) - (i % 3 === 0 ? 9_000_000 : 0),
+);
 const worlds = new Map<number, World>(SEEDS.map((seed) => [seed, createWorld(seed)]));
 
 /** Everything that can be reached by road from the block nearest the centre. */
@@ -109,5 +113,19 @@ describe('the first maps', () => {
       `-14620914`,
     );
     expect(mark(plan.bridges.flatMap((bridge) => bridge.roads))).toMatchInlineSnapshot(`-1713120220`);
+  });
+
+  it('nor have the varied maps from before avenues', () => {
+    const { terrain, plan } = createWorld(1_277_650);
+    const mark = (numbers: readonly number[]) => numbers.reduce((sum, n) => (Math.imul(sum, 31) + n) | 0, 7);
+    expect(mark(terrain.cells.map((ground) => ground.length + ground.charCodeAt(0)))).toMatchInlineSnapshot(
+      `-1478574261`,
+    );
+    expect(mark(plan.blocks.flatMap((block) => [block.id, ...block.roads]))).toMatchInlineSnapshot(
+      `1253009450`,
+    );
+    expect(mark(plan.blocks.flatMap(({ sites }) => sites.flatMap(cellsOf)))).toMatchInlineSnapshot(
+      `217226719`,
+    );
   });
 });

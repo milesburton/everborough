@@ -6,6 +6,7 @@ interface Debug {
       readonly seed: number;
       readonly day: number;
       readonly roads: readonly number[];
+      readonly diagonals?: readonly number[];
       readonly lots: readonly unknown[];
     };
     readonly skip: (days: number) => void;
@@ -177,5 +178,27 @@ test('clicks land on the right tile where the streets curve', async ({ page }) =
   await page.mouse.up();
   await expect.poll(async () => (await roads()).length, { timeout: 30_000 }).toBeGreaterThan(before.length);
   expect(await roads()).toEqual(expect.arrayContaining(under));
+  expect(problems).toEqual([]);
+});
+
+test('pressing 2 twice draws a diagonal road, and undo removes it', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  await page.goto('/?seed=42&start=build&debug');
+  await ready(page);
+  await page.evaluate(() => (window as unknown as Debug).city.setSpeed(0));
+  const links = () => page.evaluate(() => (window as unknown as Debug).city.state.diagonals?.length ?? 0);
+  await page.keyboard.press('2');
+  await page.keyboard.press('2');
+  await expect(page.locator('#tools button[aria-pressed=true]')).toContainText('Diagonal');
+  await page.mouse.move(700, 130);
+  await page.mouse.down();
+  await page.mouse.move(860, 200);
+  await expect(page.locator('#hint')).toContainText('road tile', { timeout: 30_000 });
+  await page.mouse.up();
+  await expect.poll(links, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.keyboard.press('Control+z');
+  await expect.poll(links, { timeout: 30_000 }).toBe(0);
   expect(problems).toEqual([]);
 });

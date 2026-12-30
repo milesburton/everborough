@@ -5,6 +5,7 @@ import { createLoan, LOANS, MAX_LOANS, TAX } from './finance.ts';
 import { isUnlocked, lockedText } from './goals.ts';
 import { PROOFING, unprotected } from './grid.ts';
 import { cellsOf, cellsTaken, hasRoad, isFree } from './lots.ts';
+import { besideDiagonal, diagonalBetween, endsOf, keptDiagonals } from './network.ts';
 import { clamp, hash } from './random.ts';
 import { CARE } from './streets.ts';
 import type { Terrain } from './terrain.ts';
@@ -34,16 +35,50 @@ const pay = (state: CityState, cost: number, change: Partial<CityState>): Outcom
 export const roadCost = (terrain: Terrain, cells: readonly number[]): number =>
   cells.reduce((sum, cell) => sum + (terrain.cells[cell] === 'water' ? COST.bridgeCell : COST.roadCell), 0);
 
-const buildRoad = (state: CityState, terrain: Terrain, cells: readonly number[]): Outcome => {
+/** The diagonals of a command that are possible and not there yet. */
+const freshDiagonals = (
+  state: CityState,
+  roads: ReadonlySet<number>,
+  wanted: readonly number[],
+): readonly number[] => {
+  const known = new Set(state.diagonals);
+  return [...new Set(wanted)].filter((one) => {
+    const [a, b] = endsOf(one);
+    const [left, right] = besideDiagonal(one);
+    const across = diagonalBetween(left, right);
+    return (
+      diagonalBetween(a, b) === one &&
+      roads.has(a) &&
+      roads.has(b) &&
+      !known.has(one) &&
+      !(across !== undefined && known.has(across))
+    );
+  });
+};
+
+const buildRoad = (
+  state: CityState,
+  terrain: Terrain,
+  cells: readonly number[],
+  wanted: readonly number[],
+): Outcome => {
   const built = new Set(state.roads);
   const taken = cellsTaken(state.lots);
   const fresh = [...new Set(cells)].filter((cell) => !built.has(cell));
   const cost = roadCost(terrain, fresh);
-  if (fresh.length === 0) return { problem: 'There is already a road here', cost: 0 };
-  if (fresh.some((cell) => terrain.cells[cell] === undefined || terrain.cells[cell] === 'hill'))
+  const diagonals = freshDiagonals(state, new Set([...built, ...fresh]), wanted);
+  if (fresh.length + diagonals.length === 0) return { problem: 'There is already a road here', cost: 0 };
+  if (
+    [...fresh, ...diagonals.flatMap(besideDiagonal)].some(
+      (cell) => terrain.cells[cell] === undefined || terrain.cells[cell] === 'hill',
+    )
+  )
     return { problem: 'Too steep for a road', cost };
   if (fresh.some((cell) => taken.has(cell))) return { problem: 'A plot is in the way', cost };
-  return pay(state, cost, { roads: [...state.roads, ...fresh] });
+  return pay(state, cost, {
+    roads: fresh.length > 0 ? [...state.roads, ...fresh] : state.roads,
+    ...(diagonals.length > 0 ? { diagonals: [...(state.diagonals ?? []), ...diagonals] } : {}),
+  });
 };
 
 const createLot = (
@@ -136,6 +171,16 @@ const rezone = (state: CityState, ids: readonly number[], zone: Zone, why: Reaso
   });
 };
 
+/** The diagonals left once some roads, or the diagonals themselves, are taken away. */
+const withoutDiagonals = (
+  state: CityState,
+  roads: ReadonlySet<number>,
+  removed: readonly number[] = [],
+): Pick<CityState, 'diagonals'> => {
+  const kept = keptDiagonals(state.diagonals, roads)?.filter((one) => !removed.includes(one));
+  return kept ? { diagonals: kept } : {};
+};
+
 const demolish = (state: CityState, cells: readonly number[]): Outcome => {
   const area = new Set(cells);
   const lots = state.lots.filter((lot) => cellsOf(lot).some((cell) => area.has(cell)));
@@ -150,6 +195,7 @@ const demolish = (state: CityState, cells: readonly number[]): Outcome => {
     broken: state.broken.filter(({ cell }) => !roads.has(cell)),
     lots: gone.size > 0 ? state.lots.filter((lot) => !gone.has(lot.id)) : state.lots,
     roads: roads.size > 0 ? state.roads.filter((cell) => !roads.has(cell)) : state.roads,
+    ...withoutDiagonals(state, roads),
     // Crews lose their way if their road or station goes, and new ones are sent.
     units: state.units.filter((unit) => !gone.has(unit.home) && !unit.route.some((cell) => roads.has(cell))),
   });
@@ -161,6 +207,7 @@ const cancelBuild = (
   terrain: Terrain,
   cells: readonly number[],
   ids: readonly number[],
+  diagonals: readonly number[] = [],
 ): Outcome => {
   const wanted = new Set(ids);
   const roads = new Set(cells);
@@ -185,6 +232,7 @@ const cancelBuild = (
       ...state,
       funds: state.funds + refund,
       roads: roads.size > 0 ? [...left] : state.roads,
+      ...withoutDiagonals(state, roads, diagonals),
       lots: wanted.size > 0 ? state.lots.filter((lot) => !wanted.has(lot.id)) : state.lots,
     },
   };
@@ -231,7 +279,7 @@ export const attempt = (state: CityState, terrain: Terrain, command: Command): O
     };
   switch (command.type) {
     case 'buildRoad':
-      return buildRoad(state, terrain, command.cells);
+      return buildRoad(state, terrain, command.cells, command.diagonals ?? []);
     case 'zone':
       return zoneLots(state, terrain, command.sites, command.zone, command.why ?? PLAYER);
     case 'placeService':
@@ -243,7 +291,7 @@ export const attempt = (state: CityState, terrain: Terrain, command: Command): O
     case 'demolish':
       return demolish(state, command.cells);
     case 'cancelBuild':
-      return cancelBuild(state, terrain, command.roads, command.lots);
+      return cancelBuild(state, terrain, command.roads, command.lots, command.diagonals);
     case 'setAutoMayor':
       return free({ ...state, autoMayor: command.enabled });
     case 'invite':

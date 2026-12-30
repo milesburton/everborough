@@ -21,9 +21,10 @@ import { heightAt, type Terrain } from '../sim/terrain.ts';
 import type { CityState, Lot, Unit, UnitKind } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
 import { FARM_TURBINE, PAD } from './catalog.ts';
-import { BRIDGE_RISE, onLot, turnFor } from './city.ts';
+import { BRIDGE_RISE } from './city.ts';
 import { createInstances, type Placement } from './instances.ts';
 import type { Atmosphere } from './materials.ts';
+import { onLot, stanceOf } from './stance.ts';
 
 const MODELS: Readonly<Record<UnitKind, ModelId>> = {
   engine: 'cars/firetruck',
@@ -166,7 +167,7 @@ const parkedAt = (lot: Lot, units: readonly Unit[]): readonly Placement[] => {
       model: MODELS[kind],
       ...onLot(lot, x, z),
       y: kind === 'jet' ? 0.13 : kind === 'helicopter' ? 0.16 : 0.02,
-      turn: turnFor(lot.facing),
+      turn: stanceOf(lot).turn,
       scale: air ? 0.36 : GROUND_SCALE,
     };
   });
@@ -468,7 +469,7 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
         model: 'response/rocket',
         x,
         z,
-        turn: turnFor(site.facing),
+        turn: stanceOf(site).turn,
         scale: PAD.scale,
       } as const;
       const since = state.launched === undefined ? 99 : day + ahead - state.launched;

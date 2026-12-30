@@ -55,6 +55,16 @@ same as on a straight map.
 - Give view code positions on the square map, as usual. A custom shader must include `common` and call `bend()` itself, unless it
   follows the camera, as rain does.
 
+## Diagonal roads
+
+A road is a list of tiles, and tiles join along their sides. A diagonal joins two tiles that only touch at a corner, so it is stored
+as a link of its own in `diagonals`. Cities without any leave the field out and play exactly as they did before.
+
+- `src/sim/network.ts` says which tiles lead to which. Routes, repairs, traffic and drawing all use it.
+- Where a diagonal crosses a street it also brushes the next tile along. That side is left closed, so each crossing is one junction.
+- `src/view/diagonals.ts` makes the slanted road and bridge pieces by bending the straight models.
+- `src/view/stance.ts` turns the buildings on plots whose corner a diagonal clips.
+
 ## Building tools
 
 `src/sim/tools.ts` turns a drag into a proposal: a command, the cells to highlight, the cost and any problem. It is pure,
