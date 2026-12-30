@@ -1,7 +1,9 @@
 import { GRID } from '../config.ts';
+import { chatterToday } from './chatter.ts';
 import { applyCommand, withItem, withNews } from './commands.ts';
 import { shaking, stepDisaster } from './disasters.ts';
 import { census, demandFor } from './economy.ts';
+import { eraFor, isEnding, leavingToday, reclaim, shouldSettle } from './eras.ts';
 import { cellsOpening, openRoads, stepRoads } from './fault.ts';
 import { RESCUE, settle, TAX, taxEffect } from './finance.ts';
 import { goalsReached } from './goals.ts';
@@ -11,7 +13,7 @@ import { districtAt, districtName, reasonText } from './needs.ts';
 import { type Block, createPlan, type Plan } from './plan.ts';
 import { SERVICE_NAMES, stepUnits } from './response.ts';
 import { createTerrain, type Terrain } from './terrain.ts';
-import type { CityState, Command, Lot, Tally } from './types.ts';
+import type { CityState, Command, Era, Lot, Tally } from './types.ts';
 import { stepWeather } from './weather.ts';
 import { regrow } from './wildfire.ts';
 
@@ -40,6 +42,10 @@ export const createCity = (seed: number): CityState => ({
   weather: { kind: 'clear', since: 0, until: 120, river: 0, snow: 0 },
   disasters: true,
   units: [],
+  era: 'village',
+  eraSince: 60,
+  generation: 1,
+  reclaimed: [],
   broken: [],
   taxRate: TAX.usual,
   loans: [],
@@ -275,17 +281,21 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
   const opening = cellsOpening(troubled);
   const torn = { ...troubled, broken: stepRoads(troubled, opening) };
   const ready = { ...torn, units: stepUnits(torn) };
+  const leaving = leavingToday(ready);
   const burning = ready.lots.filter((lot) => lot.status === 'burning');
   const roads = openRoads(ready);
-  const lots = ready.lots.map((lot) => growLot(ready, lot, burning, roads, opening));
+  const lots = ready.lots.map((lot) => growLot(ready, lot, burning, roads, opening, leaving));
   const { population, jobs } = census(lots);
   const next: CityState = {
     ...ready,
-    lots,
+    ...reclaim({ ...ready, lots }),
+    ...(leaving.size > 0 ? { launched: ready.day } : {}),
     population,
     jobs,
     peak: Math.max(ready.peak, population),
-    demand: demandFor(population, jobs, taxEffect(ready.taxRate)),
+    demand: isEnding(ready)
+      ? { residential: 0, commercial: 0, industrial: 0 }
+      : demandFor(population, jobs, taxEffect(ready.taxRate)),
     ...settle({ ...ready, lots, population, jobs }),
   };
   const gone = state.disaster?.kind === 'saucer' && !next.disaster;
@@ -313,13 +323,62 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     ...next,
     tally: count(next.tally, ready, next),
   });
-  return goalsReached(reported).reduce(
+  const rewarded = goalsReached(reported).reduce(
     (city, goal) =>
       withNews(
         { ...city, goals: [...city.goals, goal.id], funds: city.funds + goal.reward },
         `Goal reached. ${goal.title}. Reward: £${goal.reward.toLocaleString('en-GB')}.`,
       ),
     reported,
+  );
+  return shouldSettle(rewarded) ? resettle(rewarded, world) : turnPage(rewarded);
+};
+
+const ERA_NEWS: Readonly<Record<Era, string>> = {
+  village: 'A village is founded.',
+  town: 'The village has become a town. There is talk of a second roundabout.',
+  city: 'The town has become a city, and has started calling itself one.',
+  clean: 'People want cleaner air. Old industry will make way for solar panels and wind turbines.',
+  launch: 'With nothing left to build, people have started to look up.',
+  departure: 'The launch site is open. The first families have packed.',
+  wild: 'The last rocket has gone. Somebody left the kettle on.',
+};
+
+/** Moves on to the next era when the city is ready, and passes on the gossip. */
+const turnPage = (state: CityState): CityState => {
+  const era = eraFor(state);
+  const gossip = chatterToday(state);
+  if (era === state.era) return gossip ? withNews(state, gossip) : state;
+  const standing = (zones: readonly string[]) =>
+    state.lots.filter((lot) => zones.includes(lot.zone) && lot.status === 'active').length;
+  const exodus =
+    era === 'departure'
+      ? { exodus: { homes: standing(['residential']), work: standing(['commercial', 'industrial']) } }
+      : {};
+  const streets = era === 'wild' ? { streets: state.roads } : {};
+  return withNews({ ...state, ...exodus, ...streets, era, eraSince: state.day }, ERA_NEWS[era]);
+};
+
+/** People come back to the same land, years later, and start again. */
+const resettle = (state: CityState, world: World): CityState => {
+  const { seed, day, weather, scorched, reclaimed, disasters, autoMayor, news, generation, tally } = state;
+  const start = autoMayor ? createCity(seed) : createTown(seed, world);
+  const settled: CityState = {
+    ...start,
+    lots: start.lots.map((lot) => ({ ...lot, since: day })),
+    day,
+    eraSince: day,
+    weather,
+    scorched,
+    reclaimed,
+    disasters,
+    tally,
+    generation: generation + 1,
+    news,
+  };
+  return withNews(
+    settled,
+    'Some people have arrived. They say it is a nice spot, and wonder why nobody lives here.',
   );
 };
 

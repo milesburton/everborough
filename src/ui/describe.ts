@@ -1,5 +1,6 @@
 import { DAYS_PER_MONTH } from '../config.ts';
 import { CAPACITY, capacity, MAX_LEVEL, valueNeeded } from '../sim/economy.ts';
+import { LAUNCH_EVERY } from '../sim/eras.ts';
 import {
   appeal,
   COVER,
@@ -125,9 +126,11 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
       ).length;
       return [
         { label: 'Jobs', value: number(capacity(lot)) },
-        spoiled > 0
-          ? { label: 'Smoke', value: `Bothers ${count(spoiled, 'home')}`, tone: 'bad' }
-          : { label: 'Smoke', value: 'No homes affected', tone: 'good' },
+        lot.green
+          ? { label: 'Smoke', value: 'None: it runs on clean power', tone: 'good' }
+          : spoiled > 0
+            ? { label: 'Smoke', value: `Bothers ${count(spoiled, 'home')}`, tone: 'bad' }
+            : { label: 'Smoke', value: 'No homes affected', tone: 'good' },
         outlook(state, lot),
       ];
     }
@@ -139,6 +142,14 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
     }
     case 'service': {
       const service = lot.service ?? 'fire';
+      if (service === 'launch')
+        return [
+          {
+            label: 'Next rocket',
+            value: `In ${LAUNCH_EVERY - ((state.day - state.eraSince) % LAUNCH_EVERY)} days`,
+          },
+          { label: 'Still to leave', value: number(state.population) },
+        ];
       const out = state.units.filter((unit) => unit.home === lot.id).length;
       const fleet = Object.values(FLEETS[service]).reduce((total, n) => total + n, 0);
       const cover = COVERS.find((c) => c === service);
@@ -162,11 +173,20 @@ const dateOf = (day: number): string => `year ${Math.floor(day / (DAYS_PER_MONTH
 const latest = (lot: Lot): string | undefined => {
   if (lot.work === 'upgraded') return `Rebuilt larger in ${dateOf(lot.since)} as demand grew.`;
   if (lot.work === 'rebuilt') return `Rebuilt after a disaster in ${dateOf(lot.since)}.`;
+  if (lot.work === 'greened') return `Rebuilt to run on clean power in ${dateOf(lot.since)}.`;
   return lot.work === 'renewed' ? `An ageing building was replaced in ${dateOf(lot.since)}.` : undefined;
 };
 
 const statusRows = (state: CityState, lot: Lot): readonly Row[] => {
   switch (lot.status) {
+    case 'abandoned':
+      return [
+        { label: 'Empty since', value: dateOf(lot.since) },
+        {
+          label: 'Condition',
+          value: lot.progress < 0.1 ? 'As they left it' : lot.progress < 0.5 ? 'Overgrown' : 'Falling down',
+        },
+      ];
     case 'empty': {
       const wanted = lot.zone === 'park' || lot.zone === 'service' ? 1 : state.demand[lot.zone];
       return [

@@ -149,7 +149,7 @@ describe('goals', () => {
       (service) => !isUnlocked(town, service),
     );
     expect(locked).toEqual(['police', 'hospital', 'army', 'airbase']);
-    expect(isUnlocked({ peak: 400 }, 'hospital')).toBe(true);
+    expect(isUnlocked({ peak: 400, era: 'village' }, 'hospital')).toBe(true);
     const site = { x: 10, z: 10, facing: 'south' } as const;
     const outcome = attempt(town, world.terrain, { type: 'placeService', site, service: 'airbase' });
     expect('problem' in outcome).toBe(true);

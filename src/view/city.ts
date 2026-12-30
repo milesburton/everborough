@@ -1,5 +1,6 @@
 import { Color, Group } from 'three';
 import { GRID } from '../config.ts';
+import { takesRoot } from '../sim/eras.ts';
 import { hasTree, MARGIN, patchAt, REGROWTH } from '../sim/forest.ts';
 import { clamp, hash, pick } from '../sim/random.ts';
 import { cellIndex, heightAt, inGrid, type Terrain } from '../sim/terrain.ts';
@@ -23,9 +24,24 @@ const charred = (damage: number): number => {
   return (shade << 16) | (shade << 8) | shade;
 };
 
+const MOSS = new Color(0x4d5a3c);
+const shade = new Color();
+
+/** How much of a building stands, from its foundations to its roof. */
+const standing = (lot: Lot): number => {
+  if (lot.status === 'building') return 0.04 + lot.progress * 0.96;
+  // Empty buildings hold out for a while, then come down.
+  return lot.status === 'abandoned' ? 1 - Math.max(0, lot.progress - 0.3) * 1.35 : 1;
+};
+
 const buildingTint = (lot: Lot, part: Part, paint: number): number => {
   if (lot.status === 'ruined') return 0x6b625a;
   if (lot.status === 'burning') return charred(lot.damage ?? 0);
+  if (lot.status === 'abandoned')
+    return shade
+      .set(part.structure ? paint : 0xffffff)
+      .lerp(MOSS, 0.35 + lot.progress * 0.55)
+      .getHex();
   return part.structure ? paint : 0xffffff;
 };
 
@@ -49,10 +65,14 @@ const lotPlacements = (models: Models, lot: Lot): readonly Placement[] => {
   return partsFor(models, lot).map((p) => ({
     model: p.model,
     ...onLot(lot, p.x, p.z),
-    y: 0.012,
+    // Empty buildings settle into the ground, floor by floor.
+    y:
+      p.structure && lot.status === 'abandoned'
+        ? 0.012 - (1 - standing(lot)) * p.scale * (models.get(p.model)?.height ?? 1)
+        : 0.012,
     turn: facing + p.turn,
     scale: p.scale,
-    rise: p.structure && lot.status === 'building' ? 0.04 + lot.progress * 0.96 : 1,
+    rise: p.structure && lot.status === 'building' ? standing(lot) : 1,
     skin: hash(lot.id, Math.floor(lot.variant * 1e5), 707),
     tint: isPlant(p.model)
       ? pick(LEAVES, hash(lot.id, Math.round(p.x * 100), 708))
@@ -87,8 +107,10 @@ const roadPlacements = (
   terrain: Terrain,
   roads: readonly number[],
   broken: CityState['broken'],
+  /** The streets as they were, so crumbling ones keep their shape. */
+  streets: readonly number[] = roads,
 ): readonly Placement[] => {
-  const network = new Set(roads);
+  const network = new Set(streets);
   const torn = new Set(broken.map(({ cell }) => cell));
   return roads.flatMap((cell): readonly Placement[] => {
     const barriers = [EAST, NORTH, WEST, SOUTH].flatMap((side, i): readonly Placement[] => {
@@ -175,6 +197,24 @@ interface Tree extends Placement {
   readonly patch: number;
 }
 
+const plantTree = (seed: number, x: number, z: number): Tree => {
+  const px = x + 0.15 + hash(seed, x, z, 703) * 0.7;
+  const pz = z + 0.15 + hash(seed, x, z, 704) * 0.7;
+  const height = heightAt(seed, px, pz);
+  const roll = hash(seed, x, z, 705);
+  return {
+    cell: inGrid(x, z) ? cellIndex(x, z) : -1,
+    patch: patchAt(x + 0.5, z + 0.5),
+    model: pick(height > 1.2 ? UPLAND : LOWLAND, roll),
+    x: px,
+    y: height,
+    z: pz,
+    turn: roll * 6.28,
+    scale: 0.6 + hash(seed, x, z, 706) * 0.45,
+    tint: pick(LEAVES, hash(seed, x, z, 709)),
+  };
+};
+
 const plantForest = (seed: number): readonly Tree[] => {
   const span = GRID + MARGIN * 2;
   return Array.from(
@@ -182,29 +222,20 @@ const plantForest = (seed: number): readonly Tree[] => {
     (_, i) => [(i % span) - MARGIN, Math.floor(i / span) - MARGIN] as const,
   )
     .filter(([x, z]) => hasTree(seed, x, z))
-    .map(([x, z]): Tree => {
-      const px = x + 0.15 + hash(seed, x, z, 703) * 0.7;
-      const pz = z + 0.15 + hash(seed, x, z, 704) * 0.7;
-      const height = heightAt(seed, px, pz);
-      const roll = hash(seed, x, z, 705);
-      return {
-        cell: inGrid(x, z) ? cellIndex(x, z) : -1,
-        patch: patchAt(x + 0.5, z + 0.5),
-        model: pick(height > 1.2 ? UPLAND : LOWLAND, roll),
-        x: px,
-        y: height,
-        z: pz,
-        turn: roll * 6.28,
-        scale: 0.6 + hash(seed, x, z, 706) * 0.45,
-        tint: pick(LEAVES, hash(seed, x, z, 709)),
-      };
-    });
+    .map(([x, z]) => plantTree(seed, x, z));
 };
 
 const CHARCOAL = new Color(0x1d1815);
-const shade = new Color();
 /** Trees blacken as they burn, stand charred for a while, then grow back from saplings. */
-const treeNow = (tree: Tree, fuel: number | undefined, burntFor: number | undefined): Placement => {
+const treeNow = (
+  tree: Tree,
+  fuel: number | undefined,
+  burntFor: number | undefined,
+  /** Days since the ground was given back to nature. */
+  freeFor = Number.POSITIVE_INFINITY,
+): Placement => {
+  if (freeFor < SAPLING_DAYS)
+    return { ...tree, scale: tree.scale * (0.12 + (0.88 * freeFor) / SAPLING_DAYS) };
   if (fuel !== undefined)
     return {
       ...tree,
@@ -219,6 +250,7 @@ const treeNow = (tree: Tree, fuel: number | undefined, burntFor: number | undefi
   return { ...tree, scale: tree.scale * (0.2 + grown * 0.8) };
 };
 const CHARRED_DAYS = 150;
+const SAPLING_DAYS = 1100;
 
 /** Draws the city's lots, roads and woods. It only reads the state it is given. */
 /** How tall a lot's building stands, so the pointer can find it. */
@@ -227,9 +259,7 @@ export const heightOf = (models: Models, lot: Lot): number =>
     0.1,
     ...partsFor(models, lot)
       .filter((p) => p.structure)
-      .map(
-        (p) => (models.get(p.model)?.height ?? 0) * p.scale * (lot.status === 'building' ? lot.progress : 1),
-      ),
+      .map((p) => (models.get(p.model)?.height ?? 0) * p.scale * standing(lot)),
   );
 
 export const createCityView = (models: Models, terrain: Terrain, ground: ReturnType<typeof createGround>) => {
@@ -240,6 +270,19 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
     trees: createInstances(models, group),
   };
   const forest = plantForest(terrain.seed);
+  const natural = new Set(forest.map((tree) => tree.cell));
+  let wildwood: readonly Tree[] = [];
+  let wildCells = -1;
+  /** Extra trees on ground where the town once stood. */
+  const growWildwood = (reclaimed: CityState['reclaimed']): void => {
+    if (reclaimed.length === wildCells) return;
+    wildCells = reclaimed.length;
+    wildwood = reclaimed
+      .filter(
+        ([cell]) => !natural.has(cell) && takesRoot(terrain.seed, cell) && terrain.cells[cell] === 'land',
+      )
+      .map(([cell]) => plantTree(terrain.seed, cell % GRID, Math.floor(cell / GRID)));
+  };
   let shown: Pick<CityState, 'roads' | 'lots' | 'broken'> | undefined;
   let tornCells = '';
   let treesFor = '';
@@ -248,7 +291,7 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
   const update = (state: CityState): void => {
     const torn = state.broken.map(({ cell }) => cell).join();
     if (shown?.roads !== state.roads || torn !== tornCells) {
-      layers.roads.update(roadPlacements(terrain, state.roads, state.broken));
+      layers.roads.update(roadPlacements(terrain, state.roads, state.broken, state.streets));
       tornCells = torn;
     }
     const changed =
@@ -260,8 +303,8 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
       ground.update(state.lots);
     }
     // Burnt woods change slowly, so they are only redrawn now and then once the fire is out.
-    const season = state.scorched.length > 0 ? Math.floor(state.day / 20) : 0;
-    const key = `${state.roads.length}/${state.lots.length}/${state.scorched.length}/${season}`;
+    const season = state.scorched.length + state.reclaimed.length > 0 ? Math.floor(state.day / 20) : 0;
+    const key = `${state.roads.length}/${state.lots.length}/${state.scorched.length}/${state.reclaimed.length}/${season}`;
     if (key !== treesFor || blazes !== state.blazes) {
       blazes = state.blazes;
       const burning = new Map(state.blazes.map(({ patch, fuel }) => [patch, fuel]));
@@ -272,10 +315,12 @@ export const createCityView = (models: Models, terrain: Terrain, ground: ReturnT
           [0, 1].flatMap((dx) => [0, 1].map((dz) => cellIndex(x + dx, z + dz))),
         ),
       ]);
+      growWildwood(state.reclaimed);
+      const freed = new Map(state.reclaimed.map(([cell, day]) => [cell, state.day - day]));
       layers.trees.update(
-        forest
+        [...forest, ...wildwood]
           .filter((tree) => !taken.has(tree.cell))
-          .map((tree) => treeNow(tree, burning.get(tree.patch), burnt.get(tree.patch))),
+          .map((tree) => treeNow(tree, burning.get(tree.patch), burnt.get(tree.patch), freed.get(tree.cell))),
       );
       treesFor = key;
     }

@@ -2,6 +2,7 @@ import './style.css';
 import { GRID } from './config.ts';
 import { advance, createCity, createTown, createWorld, tick } from './sim/city.ts';
 import { applyCommand } from './sim/commands.ts';
+import { isEnding } from './sim/eras.ts';
 import { openGoals } from './sim/goals.ts';
 import { needsOf, needText, surveyDistricts } from './sim/needs.ts';
 import type { CityState, Command } from './sim/types.ts';
@@ -90,6 +91,7 @@ const hud = createHud({
   undo: () => builder?.undo(),
   setTax: (rate) => send({ type: 'setTax', rate }),
   takeLoan: (amount) => send({ type: 'takeLoan', amount }),
+  invite: () => send({ type: 'invite' }),
   repayLoan: (loan) => send({ type: 'repayLoan', loan }),
   building: (on) => {
     if (!on) builder?.use(undefined);
@@ -142,7 +144,7 @@ const start = async (): Promise<void> => {
     },
     undoChanged: hud.setUndo,
   });
-  const { setPeak } = toolbar;
+  const { setProgress } = toolbar;
   toolbar.show(undefined);
   hud.showBuild(!state.autoMayor);
 
@@ -221,13 +223,13 @@ const start = async (): Promise<void> => {
       inspect();
       if (hud.isReportOpen()) reportNeeds();
       hud.showGoals(
-        openGoals(state).map((goal) => ({
+        (isEnding(state) ? [] : openGoals(state)).map((goal) => ({
           title: goal.title,
           reward: goal.reward,
           progress: goal.progress(state),
         })),
       );
-      setPeak(state.peak);
+      setProgress(state);
       hud.updateFinances(state);
     }
     requestAnimationFrame(frame);

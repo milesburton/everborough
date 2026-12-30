@@ -109,7 +109,7 @@ export const createTraffic = (models: Models, terrain: Terrain) => {
       cars = cars.filter((car) => network.has(car.cell) && network.has(car.cell + car.to));
     }
     const wanted =
-      roads.length < 12
+      roads.length < 12 || state.population === 0
         ? 0
         : Math.min(320, Math.floor(roads.length / 5), 4 + Math.floor(state.population / 18));
     if (cars.length < wanted) cars = [...cars, spawn()];

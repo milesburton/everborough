@@ -1,5 +1,6 @@
 import { catchesFire, harmTo, ignite } from './disasters.ts';
 import { CAPACITY, MAX_LEVEL, valueNeeded } from './economy.ts';
+import { decayOf, greening, isEnding, LAUNCH_SITE_DAYS } from './eras.ts';
 import { hasRoad } from './lots.ts';
 import { appeal } from './needs.ts';
 import { clamp, hash } from './random.ts';
@@ -25,6 +26,12 @@ const startBuilding = (lot: Lot, level: number, state: CityState, work?: Lot['wo
     variant: hash(state.seed, state.day, lot.id, 401),
     ...(work ? { work } : {}),
   };
+};
+
+/** Everyone has gone. The building stands empty until it falls. */
+const abandon = (state: CityState, lot: Lot): Lot => {
+  const { cause: _, heat: __, damage: ___, trapped: ____, ...rest } = lot;
+  return { ...rest, status: 'abandoned', progress: lot.status === 'ruined' ? 0.6 : 0, since: state.day };
 };
 
 const wreck = (state: CityState, lot: Lot, cause: Cause): Lot => {
@@ -66,7 +73,12 @@ export const growLot = (
   roads: ReadonlySet<number>,
   /** Cells the ground opened under today. */
   opening: ReadonlySet<number>,
+  /** Lots emptied by today's rocket. */
+  leaving: ReadonlySet<number>,
 ): Lot => {
+  if (lot.status === 'abandoned')
+    return state.era === 'wild' ? { ...lot, progress: lot.progress + decayOf(state, lot) } : lot;
+  if (leaving.has(lot.id)) return abandon(state, lot);
   const weather = damageTo(state, lot);
   if (weather && weather !== 'fire') return wreck(state, lot, weather);
   const harm = harmTo(state, lot, opening);
@@ -80,16 +92,21 @@ export const growLot = (
     case 'burning':
       return burn(state, lot);
     case 'ruined':
-      return clear(state, lot);
+      return isEnding(state) && (lot.trapped ?? 0) === 0 ? abandon(state, lot) : clear(state, lot);
     case 'empty':
+      if (isEnding(state)) return lot;
       return roll < wantedBy(state, lot) * 0.05 && hasRoad(roads, lot) ? startBuilding(lot, 1, state) : lot;
     case 'building': {
-      const progress = lot.progress + 1 / (14 + lot.level * 12);
+      const progress = lot.progress + 1 / (lot.service === 'launch' ? LAUNCH_SITE_DAYS : 14 + lot.level * 12);
       return progress >= 1
         ? { ...lot, status: 'active', progress: 1, since: state.day }
         : { ...lot, progress };
     }
     case 'active': {
+      if (isEnding(state)) return lot;
+      const cleaner = greening(state, lot);
+      if (cleaner > 0 && hash(state.seed, state.day, lot.id, 404) < cleaner)
+        return { ...startBuilding(lot, lot.level, state, 'greened'), green: true };
       const next = lot.level + 1;
       const settled = state.day - lot.since > SETTLED_DAYS;
       const dated = state.day - lot.since > DATED_DAYS && lot.zone !== 'park' && lot.zone !== 'service';

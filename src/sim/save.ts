@@ -11,6 +11,11 @@ const upgrade = (data: Omit<CityState, 'version'> & { readonly version: number }
     version: 2,
     disasters: data.disasters ?? true,
     units: data.units ?? [],
+    // Older cities join the story where their size puts them.
+    era: data.era ?? (data.population >= 8000 ? 'city' : data.population >= 1000 ? 'town' : 'village'),
+    eraSince: data.eraSince ?? data.day,
+    generation: data.generation ?? 1,
+    reclaimed: data.reclaimed ?? [],
     broken: data.broken ?? [],
     taxRate: data.taxRate ?? TAX.usual,
     loans: data.loans ?? [],

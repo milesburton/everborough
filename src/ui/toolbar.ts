@@ -1,6 +1,7 @@
-import { COST } from '../sim/economy.ts';
-import { isUnlocked, UNLOCKS } from '../sim/goals.ts';
+import { COST, serviceCost } from '../sim/economy.ts';
+import { isUnlocked, lockedText, UNLOCKS } from '../sim/goals.ts';
 import type { Tool } from '../sim/tools.ts';
+import type { CityState } from '../sim/types.ts';
 
 interface Entry {
   /** A picture in public/icons. */
@@ -26,12 +27,12 @@ const zone = (
 const service = (
   icon: string,
   label: string,
-  kind: 'fire' | 'police' | 'hospital' | 'army' | 'airbase',
+  kind: 'fire' | 'police' | 'hospital' | 'army' | 'airbase' | 'launch',
   help: string,
 ): Entry => ({
   icon,
   label,
-  price: COST.service,
+  price: serviceCost(kind),
   help,
   tool: { kind: 'service', service: kind },
 });
@@ -53,11 +54,12 @@ const ENTRIES: readonly Entry[] = [
   service('police', 'Police', 'police', 'Click beside a road to build a police station.'),
   service('hospital', 'Hospital', 'hospital', 'Click beside a road to build a hospital.'),
   service('army', 'Army', 'army', 'Click beside a road. The army rescues people and clears rubble.'),
+  service('airbase', 'Air base', 'airbase', 'Click beside a road. Helicopters fight fires and wildfires.'),
   service(
-    'airbase',
-    'Air base',
-    'airbase',
-    'Click beside a road. Helicopters fight fires, and jets fight saucers.',
+    'launch',
+    'Launch site',
+    'launch',
+    'Click beside a road. Once it is built, people will start to leave.',
   ),
   {
     icon: 'demolish',
@@ -70,13 +72,18 @@ const ENTRIES: readonly Entry[] = [
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
 
+const titleFor = (entry: Entry): string => {
+  const key = KEYS[ENTRIES.indexOf(entry)];
+  return key ? `${entry.help} (key ${key})` : entry.help;
+};
+
 const same = (a: Tool | undefined, b: Tool | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 export const createToolbar = (panel: HTMLElement, choose: (tool: Tool | undefined) => void) => {
-  const buttons = ENTRIES.map((entry, i) => {
+  const buttons = ENTRIES.map((entry) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.title = `${entry.help} (key ${KEYS[i]})`;
+    button.title = titleFor(entry);
     const icon = entry.icon ? new Image(34, 34) : document.createElement('span');
     if (icon instanceof HTMLImageElement) {
       icon.src = `${import.meta.env.BASE_URL}icons/${entry.icon}.png`;
@@ -105,19 +112,18 @@ export const createToolbar = (panel: HTMLElement, choose: (tool: Tool | undefine
     return ENTRIES.find((entry) => same(entry.tool, tool))?.help ?? '';
   };
   /** Shows which services the town is still too small for. */
-  const setPeak = (peak: number): void => {
+  const setProgress = (progress: Pick<CityState, 'peak' | 'era'>): void => {
     for (const { entry, button, price } of buttons) {
       if (entry.tool?.kind !== 'service') continue;
-      const locked = !isUnlocked({ peak }, entry.tool.service);
-      if (button.disabled === locked) continue;
+      const { service } = entry.tool;
+      const locked = !isUnlocked(progress, service);
+      if (button.disabled === locked && button.dataset.ready) continue;
+      button.dataset.ready = 'yes';
       button.disabled = locked;
-      price.textContent = locked
-        ? `at ${UNLOCKS[entry.tool.service].toLocaleString('en-GB')}`
-        : `£${entry.price}`;
-      button.title = locked
-        ? `Available once ${UNLOCKS[entry.tool.service].toLocaleString('en-GB')} people live here`
-        : `${entry.help} (key ${KEYS[ENTRIES.indexOf(entry)]})`;
+      const later = service === 'launch' ? 'later' : `at ${UNLOCKS[service].toLocaleString('en-GB')}`;
+      price.textContent = locked ? later : `£${entry.price?.toLocaleString('en-GB')}`;
+      button.title = locked ? lockedText(service) : titleFor(entry);
     }
   };
-  return { forKey, show, setPeak };
+  return { forKey, show, setProgress };
 };

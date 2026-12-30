@@ -1,5 +1,6 @@
 import { APP_NAME, GRID } from '../config.ts';
-import { DISASTER_NAMES } from '../sim/disasters.ts';
+import { DISASTER_NAMES, DISASTERS } from '../sim/disasters.ts';
+import { ERA_NAMES, eraHint, isWilderness } from '../sim/eras.ts';
 import { budgetOf, dailyBalance, LOANS, MAX_LOANS } from '../sim/finance.ts';
 import type { CityState, DisasterKind, WeatherKind } from '../sim/types.ts';
 import { monthOf, WEATHER_NAMES } from '../sim/weather.ts';
@@ -66,6 +67,7 @@ export interface HudActions {
   readonly undo: () => void;
   readonly setTax: (rate: number) => void;
   readonly takeLoan: (amount: number) => void;
+  readonly invite: () => void;
   readonly repayLoan: (id: number) => void;
   /** The building panel was opened or closed. */
   readonly building: (open: boolean) => void;
@@ -116,7 +118,8 @@ export const createHud = (actions: HudActions) => {
     weather.blur();
   });
   const disaster = element<HTMLSelectElement>('disaster');
-  for (const [kind, label] of Object.entries(DISASTER_NAMES)) disaster.append(new Option(label, kind));
+  for (const [kind, label] of DISASTERS.map((id) => [id, DISASTER_NAMES[id]] as const))
+    disaster.append(new Option(label, kind));
   for (const kind of violent) disaster.append(new Option(WEATHER_NAMES[kind as WeatherKind], kind));
   disaster.addEventListener('change', () => {
     if (violent.includes(disaster.value)) actions.setWeather(disaster.value as WeatherKind);
@@ -176,6 +179,8 @@ export const createHud = (actions: HudActions) => {
     hint.classList.toggle('problem', isProblem);
   };
 
+  const invite = element('invite');
+  invite.addEventListener('click', actions.invite);
   const card = element('lot');
   const bars = {
     residential: element('demand-r'),
@@ -191,10 +196,14 @@ export const createHud = (actions: HudActions) => {
     element('funds').textContent = `£${Math.round(state.funds).toLocaleString('en-GB')}`;
     const balance = Math.round(dailyBalance(state));
     element('balance').textContent =
-      `${balance < 0 ? '−' : '+'}£${Math.abs(balance).toLocaleString('en-GB')} a day`;
+      `${balance < 0 ? '−' : '+'}£${Math.abs(balance).toLocaleString('en-GB')} /day`;
     element('balance').classList.toggle('loss', balance < 0);
     mayor.checked = state.autoMayor;
     element('sky').textContent = WEATHER_NAMES[state.weather.kind];
+    element('era').textContent = ERA_NAMES[state.era];
+    element('era-hint').textContent = eraHint(state);
+    invite.hidden = !isWilderness(state);
+    document.body.dataset.era = state.era;
     element('news').textContent = state.news[0]
       ? `${dateText(state.news[0].day)}: ${state.news[0].text}`
       : 'A new borough is founded.';

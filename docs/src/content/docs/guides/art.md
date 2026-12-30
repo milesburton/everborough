@@ -6,7 +6,7 @@ description: How models get from the art packs into the app.
 The original packs hold hundreds of models. `tools/pack-assets.ts` takes the ones listed in
 `tools/packs.ts`, bakes in their transforms, centres them and writes one compressed file per pack to
 `public/models/`. The 100 Kenney
-models in those files, with the seven below, come to about 1.9 MB.
+models in those files, with the fourteen below, come to about 2 MB.
 
 ## Add a model
 
@@ -20,7 +20,8 @@ A test fails if the catalogue uses a model that is not shipped, so nothing can a
 
 ## Vehicles from other artists
 
-`tools/pack-response.ts` builds `response.glb`: the saucer, helicopter, jet and army vehicles. Their textures are baked
+`tools/pack-response.ts` builds `response.glb`: the rocket and launch site, solar panels and wind turbines,
+the saucer, helicopter, jet and army vehicles. Their textures are baked
 into vertex colours, so they share one material. It also repaints the army vehicles olive, and removes the red cross
 markings from the jet because that emblem is protected by law.
 

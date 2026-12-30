@@ -11,14 +11,13 @@ description: What can go wrong, who responds, and how the city recovers.
 | Wildfire | Starts in the woods outside town, with the wind blowing towards the streets |
 | Earthquake | A fault opens under the city. Buildings near it collapse or catch fire |
 | Meteor strike | Seen eight days ahead. Flattens where it lands and starts fires around it |
-| Alien saucer | Drifts over the city and sets buildings alight with its beam |
 | Tornado and flood | Weather that also wrecks buildings: see [Weather](/reference/weather/) |
 
 Start one from the **Disaster** menu, or let them happen. Above 1,200 people, one strikes about every two years
 on average. Untick **Random** to stop that, along with accidental house fires. Lightning, tornadoes and
 floods still come with the weather.
 
-Only one disaster from the first five rows runs at a time.
+Only one disaster from the first four rows runs at a time.
 
 ## Earthquake
 
@@ -67,11 +66,11 @@ them yourself, at any size.
 | Police station | 600 | 2 police cars | Attend each scene. Having police nearby raises land value |
 | Hospital | 900 | 2 ambulances | Rescue people from rubble |
 | Army base | 2,500 | 2 trucks, 4 diggers | Rescue people, mend roads and clear rubble |
-| Air base | 4,000 | 2 helicopters, 2 jets | Drop water on fierce fires, and fight the saucer |
+| Air base | 4,000 | 2 helicopters, 2 jets | Helicopters drop water on fierce fires and wildfires. The jets have nothing to do yet |
 
 - The nearest free vehicle goes, including one on its way back from another job.
 - Ground vehicles drive the real road network, so a station across the river has further to go.
-- Before the city has an air base, one helicopter and two jets can come from outside.
+- Before the city has an air base, one helicopter can come from outside.
 
 ## Rebuilding
 
@@ -93,7 +92,6 @@ until nothing was burning or wrecked. The test stopped counting after 400 days.
 | Wildfire | Starts in the woods outside town, with the wind blowing towards the streets |
 | Earthquake | A fault opens under the city. Buildings near it collapse or catch fire |
 | Meteor strike | 39 | 355 |
-| Alien saucer | 78 | 141 |
 
 The earthquake is left out because it has been reworked since. This is one city and one run of each, so treat it as a guide. Without services, new accidents can also keep the
 count going.

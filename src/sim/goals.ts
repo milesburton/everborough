@@ -9,10 +9,17 @@ export const UNLOCKS: Readonly<Record<Service, number>> = {
   hospital: 400,
   army: 1200,
   airbase: 2500,
+  launch: Number.POSITIVE_INFINITY,
 };
 
-export const isUnlocked = ({ peak }: Pick<CityState, 'peak'>, service: Service): boolean =>
-  peak >= UNLOCKS[service];
+/** The launch site waits for its era. Everything else needs a large enough town. */
+export const isUnlocked = ({ peak, era }: Pick<CityState, 'peak' | 'era'>, service: Service): boolean =>
+  service === 'launch' ? era === 'launch' : peak >= UNLOCKS[service];
+
+export const lockedText = (service: Service): string =>
+  service === 'launch'
+    ? 'Nobody is thinking about leaving yet'
+    : `Needs a town of ${UNLOCKS[service].toLocaleString('en-GB')} people`;
 
 export interface Goal {
   readonly id: string;

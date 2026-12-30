@@ -11,6 +11,7 @@ export const FLEETS: Readonly<Record<Service, Readonly<Partial<Record<UnitKind, 
   police: { police: 2 },
   army: { truck: 2, digger: 4 },
   airbase: { helicopter: 2, jet: 2 },
+  launch: {},
 };
 
 export const SERVICE_NAMES: Readonly<Record<Service, string>> = {
@@ -19,6 +20,7 @@ export const SERVICE_NAMES: Readonly<Record<Service, string>> = {
   police: 'Police station',
   army: 'Army base',
   airbase: 'Air base',
+  launch: 'Launch site',
 };
 
 /** Tiles covered in a day. */

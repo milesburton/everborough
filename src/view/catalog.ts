@@ -101,6 +101,12 @@ const home = (models: Models, lot: Lot): readonly Part[] => {
 
 const works = (models: Models, lot: Lot): readonly Part[] => {
   const model = pick(WORKS[lot.level - 1] as readonly ModelId[], lot.variant);
+  if (lot.green)
+    return [
+      part(model, 0, 0.24, scaleToFit(models, model, 1.8, 1.3, 1.05), 0, true),
+      part('response/solar', -0.05, -0.7, 0.98),
+      part('nature/tree_oak', 0.84, -0.72, 0.42),
+    ];
   const extras: readonly Part[] =
     lot.level === 1
       ? [part('industrial/detail-tank', 0.45, -0.74, 0.7)]
@@ -130,9 +136,19 @@ const STATIONS: Readonly<Record<Service, readonly [ModelId, number, number]>> = 
   police: ['commercial/building-e', 1.7, 1],
   army: ['industrial/building-s', 1.85, 0.95],
   airbase: ['industrial/building-k', 1.2, 0.75],
+  launch: ['response/hangar', 0.8, 1],
 };
 
+/** Where the rocket stands on its lot. */
+export const PAD = { x: 0.3, z: 0.15, scale: 1.05 } as const;
+
 const station = (models: Models, service: Service): readonly Part[] => {
+  if (service === 'launch')
+    return [
+      part('response/hangar', -0.62, -0.42, 0.32, 0, true),
+      part('response/dish', -0.62, 0.55, 0.75, 0.6),
+      part('response/gantry', PAD.x, PAD.z - 0.72, 0.72, 0, true),
+    ];
   const [model, width, depth] = STATIONS[service];
   return [part(model, 0, -0.95 + depth / 2, scaleToFit(models, model, width, depth, 1.3), 0, true)];
 };
@@ -177,6 +193,19 @@ const RUBBLE: readonly Part[] = [
   part('roads/construction-barrier', 0.45, 0.9, 1.4),
 ];
 
+/** Clean homes and shops have panels in the yard. */
+const PANELS: Part = part('response/solar', 0.42, -0.78, 0.5);
+
+/** Saplings push up through an empty building's yard, then through the building. */
+const YARD: readonly (readonly [number, number])[] = [
+  [-0.8, 0.8],
+  [0.82, 0.7],
+  [0.1, -0.85],
+  [-0.3, 0.1],
+  [0.5, 0.05],
+];
+const saplings = (lot: Lot): readonly Part[] =>
+  greenery(lot, PARK, YARD.slice(0, Math.floor(lot.progress * 7)), 0.2 + lot.progress * 0.5);
 /** Everything standing on a lot today. */
 export const partsFor = (models: Models, lot: Lot): readonly Part[] => {
   switch (lot.status) {
@@ -186,8 +215,12 @@ export const partsFor = (models: Models, lot: Lot): readonly Part[] => {
       return RUBBLE;
     case 'building':
       return lot.zone === 'park' ? building(models, lot) : [...building(models, lot), ...FENCES];
+    case 'abandoned':
+      return [...building(models, lot), ...saplings(lot)];
     case 'burning':
     case 'active':
-      return building(models, lot);
+      return lot.green && lot.zone !== 'industrial' && lot.level < 4
+        ? [...building(models, lot), PANELS]
+        : building(models, lot);
   }
 };

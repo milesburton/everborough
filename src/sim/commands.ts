@@ -1,7 +1,8 @@
 import { beginDisaster } from './disasters.ts';
-import { COST } from './economy.ts';
+import { COST, serviceCost } from './economy.ts';
+import { isEnding, isWilderness } from './eras.ts';
 import { createLoan, LOANS, MAX_LOANS, TAX } from './finance.ts';
-import { isUnlocked, UNLOCKS } from './goals.ts';
+import { isUnlocked, lockedText } from './goals.ts';
 import { cellsOf, cellsTaken, hasRoad, isFree } from './lots.ts';
 import { clamp, hash } from './random.ts';
 import type { Terrain } from './terrain.ts';
@@ -93,25 +94,25 @@ const station = (service: Service, day: number) =>
 const placeService = (state: CityState, terrain: Terrain, site: LotSite, service: Service): Outcome => {
   const roads = new Set(state.roads);
   if (!isFree(terrain, roads, cellsTaken(state.lots), site))
-    return { problem: 'No free, flat land here', cost: COST.service };
+    return { problem: 'No free, flat land here', cost: serviceCost(service) };
   if (!isUnlocked(state, service))
     return {
-      problem: `Needs a town of ${UNLOCKS[service].toLocaleString('en-GB')} people`,
-      cost: COST.service,
+      problem: lockedText(service),
+      cost: serviceCost(service),
     };
-  if (!hasRoad(roads, site)) return { problem: 'It must be beside a road', cost: COST.service };
+  if (!hasRoad(roads, site)) return { problem: 'It must be beside a road', cost: serviceCost(service) };
   const lot = createLot(state, site, nextId(state), 'service', {
     ...station(service, state.day),
     why: PLAYER,
   });
-  return pay(state, COST.service, { lots: [...state.lots, lot] });
+  return pay(state, serviceCost(service), { lots: [...state.lots, lot] });
 };
 
 const convertToService = (state: CityState, id: number, service: Service, why: Reason): Outcome => {
   const lot = state.lots.find((candidate) => candidate.id === id);
   const free = lot && lot.zone !== 'service' && (lot.status === 'empty' || lot.status === 'active');
-  if (!free) return { problem: 'That plot is not available', cost: COST.service };
-  return pay(state, COST.service, {
+  if (!free) return { problem: 'That plot is not available', cost: serviceCost(service) };
+  return pay(state, serviceCost(service), {
     lots: state.lots.map((other) =>
       other === lot ? { ...lot, ...station(service, state.day), why } : other,
     ),
@@ -172,7 +173,8 @@ const cancelBuild = (
   if (roads.size > 0 && added.size > 0 && stranded)
     return { problem: 'Too late to undo: plots use that road', cost: 0 };
   const refund =
-    roadCost(terrain, cells) + lots.reduce((sum, lot) => sum + (lot.service ? COST.service : COST.lot), 0);
+    roadCost(terrain, cells) +
+    lots.reduce((sum, lot) => sum + (lot.service ? serviceCost(lot.service) : COST.lot), 0);
   return {
     cost: -refund,
     state: {
@@ -197,8 +199,22 @@ const takeLoan = (state: CityState, amount: number): Outcome => {
 
 const free = (state: CityState): Outcome => ({ state, cost: 0 });
 
+/** Building work that makes no sense once people are leaving. */
+const BUILDING: ReadonlySet<Command['type']> = new Set([
+  'buildRoad',
+  'zone',
+  'placeService',
+  'buildService',
+  'rezone',
+]);
+
 /** Works out what a command would do. */
 export const attempt = (state: CityState, terrain: Terrain, command: Command): Outcome => {
+  if (isEnding(state) && BUILDING.has(command.type))
+    return {
+      problem: state.era === 'wild' ? 'The land is resting' : 'Everyone is packing',
+      cost: 0,
+    };
   switch (command.type) {
     case 'buildRoad':
       return buildRoad(state, terrain, command.cells);
@@ -216,6 +232,10 @@ export const attempt = (state: CityState, terrain: Terrain, command: Command): O
       return cancelBuild(state, terrain, command.roads, command.lots);
     case 'setAutoMayor':
       return free({ ...state, autoMayor: command.enabled });
+    case 'invite':
+      return isWilderness(state)
+        ? free({ ...state, settling: true })
+        : { problem: 'There is no room for a new town yet', cost: 0 };
     case 'setTax':
       return free({ ...state, taxRate: clamp(Math.round(command.rate), TAX.lowest, TAX.highest) });
     case 'takeLoan':

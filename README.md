@@ -1,7 +1,7 @@
 # Everborough
 
 A procedurally generated 3D city that slowly evolves in your browser. A riverside village grows into a city
-with a skyline, through storms, fires, earthquakes and the odd alien saucer, with emergency crews to deal with them.
+with a skyline, through storms, fires, earthquakes and the odd meteor, with emergency crews to deal with them.
 
 "Everborough" is a working title.
 

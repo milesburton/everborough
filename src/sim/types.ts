@@ -1,6 +1,7 @@
 export type Zone = 'residential' | 'commercial' | 'industrial' | 'park' | 'service';
-export type Service = 'fire' | 'hospital' | 'police' | 'army' | 'airbase';
-export type LotStatus = 'empty' | 'building' | 'active' | 'burning' | 'ruined';
+export type Service = 'fire' | 'hospital' | 'police' | 'army' | 'airbase' | 'launch';
+export type LotStatus = 'empty' | 'building' | 'active' | 'burning' | 'ruined' | 'abandoned';
+export type Era = 'village' | 'town' | 'city' | 'clean' | 'launch' | 'departure' | 'wild';
 /** Which side of the lot meets the road. */
 export type Facing = 'north' | 'south' | 'east' | 'west';
 export type Cause = 'fire' | 'tornado' | 'flood' | 'earthquake' | 'meteor' | 'saucer' | 'wildfire';
@@ -18,6 +19,7 @@ export interface Reason {
     | 'airbase'
     | 'park'
     | 'bridge'
+    | 'launch'
     | 'player'
     | 'founding';
   readonly people?: number;
@@ -40,7 +42,7 @@ export interface Lot extends LotSite {
   /** Chooses which model is shown, so it changes when the lot is rebuilt. */
   readonly variant: number;
   readonly status: LotStatus;
-  /** How far building, or clearing rubble, has got. */
+  /** How far building, clearing rubble or falling apart has got. */
   readonly progress: number;
   /** The day the current status began. */
   readonly since: number;
@@ -48,7 +50,9 @@ export interface Lot extends LotSite {
   /** Why this land was chosen. */
   readonly why?: Reason;
   /** What prompted the latest building work. */
-  readonly work?: 'upgraded' | 'renewed' | 'rebuilt';
+  readonly work?: 'upgraded' | 'renewed' | 'rebuilt' | 'greened';
+  /** Rebuilt to run on clean power. */
+  readonly green?: true;
   /** What a service lot provides. */
   readonly service?: Service;
   /** How fierce a fire is, 0 to 1. */
@@ -183,6 +187,21 @@ export interface CityState {
   readonly blazes: readonly Blaze[];
   /** Burnt woodland patches, and the day each went out. */
   readonly scorched: readonly (readonly [number, number])[];
+  readonly era: Era;
+  /** The day the era began. */
+  readonly eraSince: number;
+  /** How many times people have settled here. */
+  readonly generation: number;
+  /** Homes and workplaces standing when people began to leave. */
+  readonly exodus?: { readonly homes: number; readonly work: number };
+  /** The street plan when the last people left. */
+  readonly streets?: readonly number[];
+  /** The day of the last rocket launch. */
+  readonly launched?: number;
+  /** Ground given back to nature, and the day it happened. */
+  readonly reclaimed: readonly (readonly [number, number])[];
+  /** New settlers have been invited. */
+  readonly settling?: true;
   readonly fault?: Fault;
   /** Road cells the ground has torn open. */
   readonly broken: readonly Breakage[];
@@ -213,6 +232,7 @@ export type Command =
   | { readonly type: 'placeService'; readonly site: LotSite; readonly service: Service }
   | { readonly type: 'cancelBuild'; readonly roads: readonly number[]; readonly lots: readonly number[] }
   | { readonly type: 'setAutoMayor'; readonly enabled: boolean }
+  | { readonly type: 'invite' }
   | { readonly type: 'setTax'; readonly rate: number }
   | { readonly type: 'takeLoan'; readonly amount: number }
   | { readonly type: 'repayLoan'; readonly loan: number }

@@ -1,7 +1,7 @@
 import { GRID } from '../config.ts';
 import { clamp } from './random.ts';
 import { riverDistance } from './terrain.ts';
-import type { Demand, Lot, Zone } from './types.ts';
+import type { Demand, Lot, Service, Zone } from './types.ts';
 
 export const MAX_LEVEL: Readonly<Record<Zone, number>> = {
   residential: 4,
@@ -27,7 +27,10 @@ export const COST = {
   bulldoze: 20,
   clearRoad: 2,
   service: 600,
+  launch: 20_000,
 } as const;
+
+export const serviceCost = (service: Service): number => (service === 'launch' ? COST.launch : COST.service);
 
 export const capacity = (lot: Lot): number =>
   lot.status === 'active' || lot.status === 'burning' ? (CAPACITY[lot.zone][lot.level] ?? 0) : 0;
@@ -64,7 +67,14 @@ export const landValue = (seed: number, lot: Lot, lots: readonly Lot[], populati
     lots.filter((o) => o.zone === zone && Math.hypot(o.x - lot.x, o.z - lot.z) < distance).length;
   const riverside = riverDistance(seed, lot.x + 1, lot.z + 1) < 6 ? 0.12 : 0;
   const parks = Math.min(0.2, near('park', 7) * 0.07);
-  const smoke = lot.zone === 'industrial' ? 0 : Math.min(0.35, near('industrial', 6) * 0.05);
+  const smoke =
+    lot.zone === 'industrial'
+      ? 0
+      : Math.min(
+          0.35,
+          lots.filter((o) => o.zone === 'industrial' && !o.green && Math.hypot(o.x - lot.x, o.z - lot.z) < 6)
+            .length * 0.05,
+        );
   return clamp(centrality * size * 1.25 + riverside + parks - smoke, 0, 1.6);
 };
 

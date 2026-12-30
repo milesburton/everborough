@@ -18,6 +18,8 @@ export interface Atmosphere {
   readonly uWet: IUniform<number>;
   readonly uRiver: IUniform<number>;
   readonly uCentre: IUniform<Vector3>;
+  /** Street lighting, from 1 down to 0 as a town empties. */
+  readonly uPower: IUniform<number>;
   /** How hard the ground is shaking. */
   readonly uShake: IUniform<number>;
   /** The woods: red is how scorched each patch is, green how fiercely it burns. */
@@ -45,6 +47,7 @@ export const createAtmosphere = (): Atmosphere => ({
   uWet: { value: 0 },
   uRiver: { value: 0 },
   uCentre: { value: new Vector3() },
+  uPower: { value: 1 },
   uShake: { value: 0 },
   uBurn: { value: burnMap() },
 });

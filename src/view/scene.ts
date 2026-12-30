@@ -10,6 +10,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { World } from '../sim/city.ts';
+import { isEnding } from '../sim/eras.ts';
 import type { CityState, Lot } from '../sim/types.ts';
 import { loadModels } from './assets.ts';
 import { createCamera } from './camera.ts';
@@ -94,6 +95,9 @@ export const createView = async (
     const shaking = response.update(state, dt, ahead, pixels, calm.matches);
     const shake = calm.matches ? 0 : shaking;
     atmosphere.uShake.value = shake;
+    atmosphere.uPower.value = isEnding(state)
+      ? Math.min(1, (state.population / Math.max(1, state.peak)) * 1.6)
+      : 1;
     faults.update(state, ahead);
     const smoke = Math.min(1, state.blazes.length / 20);
     sky.update(hour, state.weather, view.controls.target, distance, dt, calm.matches ? 0 : flash, smoke);

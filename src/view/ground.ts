@@ -121,8 +121,17 @@ const VACANT: Readonly<Record<Zone, number>> = {
 const EARTH = 0x9c7f5c;
 const SCORCHED = 0x4d4640;
 
+const WEEDS = new Color(0x86ad55);
+const blend = new Color();
+
 const padColour = (lot: Lot): number => {
   if (lot.status === 'ruined') return SCORCHED;
+  // Weeds take over the yards.
+  if (lot.status === 'abandoned')
+    return blend
+      .set(PAD[lot.zone])
+      .lerp(WEEDS, Math.min(1, 0.15 + lot.progress * 1.1))
+      .getHex();
   if (lot.status === 'building') return lot.zone === 'park' ? PAD.park : EARTH;
   return lot.status === 'empty' ? VACANT[lot.zone] : PAD[lot.zone];
 };

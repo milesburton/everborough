@@ -25,6 +25,7 @@ export default defineConfig({
           items: [
             { label: 'Architecture', slug: 'reference/architecture' },
             { label: 'Simulation rules', slug: 'reference/simulation' },
+            { label: 'The story', slug: 'reference/story' },
             { label: 'Weather', slug: 'reference/weather' },
             { label: 'Disasters and services', slug: 'reference/disasters' },
             { label: 'Goals', slug: 'reference/goals' },
@@ -38,7 +39,7 @@ export default defineConfig({
           items: [
             { label: 'Commands drive the city', slug: 'decisions/commands' },
             { label: 'Static, with no backend', slug: 'decisions/static' },
-            { label: 'Proposal: eras', slug: 'decisions/eras' },
+            { label: 'Eras, from village to wilderness', slug: 'decisions/eras' },
           ],
         },
       ],

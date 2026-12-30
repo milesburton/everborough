@@ -165,8 +165,8 @@ const createLamps = (atmosphere: Atmosphere, map: Texture) => {
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
-    vertexShader: `uniform float uNight, uPixels; varying vec4 tone;
-      void main(){ vec4 view = viewMatrix * vec4(position, 1.); tone = vec4(1., .74, .38, uNight * .6);
+    vertexShader: `uniform float uNight, uPixels, uPower; varying vec4 tone;
+      void main(){ vec4 view = viewMatrix * vec4(position, 1.); tone = vec4(1., .74, .38, uNight * .6 * uPower);
       gl_PointSize = uPixels * .75 / -view.z; gl_Position = projectionMatrix * view; }`,
     fragmentShader: DOT,
   });

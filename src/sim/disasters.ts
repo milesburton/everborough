@@ -13,6 +13,12 @@ export const DISASTER_NAMES: Readonly<Record<DisasterKind, string>> = {
   saucer: 'Alien saucer',
 };
 
+/** Kept working for old saves, but out of the game for now. */
+const PARKED: ReadonlySet<DisasterKind> = new Set(['saucer']);
+export const DISASTERS = (Object.keys(DISASTER_NAMES) as readonly DisasterKind[]).filter(
+  (kind) => !PARKED.has(kind),
+);
+
 const LENGTH: Readonly<Record<DisasterKind, number>> = {
   fire: 4,
   wildfire: 220,
@@ -131,13 +137,7 @@ export const stepDisaster = (state: CityState): CityState => {
   const { disaster, seed, day } = state;
   if (!disaster) {
     if (!state.disasters || state.population < MIN_POPULATION || hash(seed, day, 804) > 1 / 800) return state;
-    const kinds: readonly DisasterKind[] = [
-      'fire',
-      isDry(day) ? 'wildfire' : 'fire',
-      'earthquake',
-      'meteor',
-      'saucer',
-    ];
+    const kinds: readonly DisasterKind[] = ['fire', isDry(day) ? 'wildfire' : 'fire', 'earthquake', 'meteor'];
     return beginDisaster(state, kinds[Math.floor(hash(seed, day, 805) * kinds.length)] as DisasterKind);
   }
   if (disaster.kind === 'wildfire') {

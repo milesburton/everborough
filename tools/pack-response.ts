@@ -105,12 +105,61 @@ const kenney = async (suffix: string, repaint: (c: Rgb) => Rgb): Promise<Mesh> =
   return bake(readModel(await io.read(file)), sample, repaint);
 };
 
+/** Space Kit models have plain coloured materials instead of a texture. */
+const plainModel = async (name: string): Promise<Mesh> =>
+  centre(readModel(await io.read(find(`/${name}.glb`))));
+const join = (...parts: readonly Mesh[]): Mesh => ({
+  position: parts.flatMap((part) => part.position),
+  normal: parts.flatMap((part) => part.normal),
+  uv: [],
+  color: parts.flatMap((part) => part.color),
+});
+const grey = (mesh: Mesh): Mesh => ({
+  ...mesh,
+  // Orange trim becomes white, for a plain rocket.
+  color: Array.from({ length: mesh.color.length / 3 }, (_, i) => mesh.color.slice(i * 3, i * 3 + 3)).flatMap(
+    (c) => ((c[0] as number) > (c[2] as number) * 1.8 ? [0.8, 0.8, 0.8] : c),
+  ),
+});
+const stack = async (parts: readonly (readonly [string, number])[]): Promise<Mesh> =>
+  join(...(await Promise.all(parts.map(async ([name, y]) => raise(await plainModel(name), y)))));
+
+const turbine = find('/windmill.glb');
+const turbineSample = await readTexture(turbine.replace(/[^/]+$/, 'Textures/colormap.png'));
+const turbinePart = async (blades: boolean): Promise<Mesh> =>
+  bake(
+    readModel(await io.read(turbine), (node) => (node.getName() === 'blades') === blades),
+    turbineSample,
+    keep,
+  );
+/** Moves the hub to the origin, so the blades turn about it. */
+const HUB = [-0.24, 1.68, 0] as const;
+const hub = (mesh: Mesh): Mesh => ({
+  ...mesh,
+  position: mesh.position.map((v, i) => v - (HUB[i % 3] as number)),
+});
+
 const helicopter = await embedded('tools/source/helicopter.glb');
 const jet = await embedded('tools/source/jet.glb');
 const isRotor = (name: string) => name.startsWith('cylinder2');
 const upright = ([x, y, z]: Vec): Vec => [-x, -z, -y];
 
 const models: Readonly<Record<string, Mesh>> = {
+  rocket: grey(
+    await stack([
+      ['rocket_finsA', 0],
+      ['rocket_fuelB', 0.35],
+      ['rocket_fuelB', 1.35],
+      ['rocket_sidesA', 2.35],
+      ['rocket_topB', 3.35],
+    ]),
+  ),
+  gantry: grey(await stack([0, 1, 2, 3].map((level) => ['structure_detailed', level] as const))),
+  hangar: grey(await plainModel('hangar_largeA')),
+  dish: grey(await plainModel('satelliteDish_large')),
+  solar: centre(await kenney('/solar-panel-landscape-group.glb', keep)),
+  turbine: await turbinePart(false),
+  'turbine-blades': hub(await turbinePart(true)),
   saucer: await kenney('/enemy-ufo-a.glb', keep),
   'saucer-beam': await kenney('/enemy-ufo-beam.glb', keep),
   'army-truck': centre(await kenney('/truck.glb', olive)),

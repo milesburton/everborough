@@ -13,15 +13,11 @@ description: What is done and what could come next.
 6. Building details, named districts with their own needs, and reasons for growth
 7. Goals, wildfires, and earthquakes that tear the city open
 8. Taxes and loans
+9. The story, from village to wilderness and back
 
 ## Next
 
 - Showing land value, demand and emergency cover on the map
-
-## The long arc
-
-The city will modernise, build a spaceport and leave Earth, and nature will take the land back: see
-[the eras proposal](/decisions/eras/).
 
 ## Later
 
@@ -29,6 +25,7 @@ The city will modernise, build a spaceport and leave Earth, and nature will take
 - Crime, so the police have more to do
 - Curved roads and more varied street plans
 - Sound
+- The alien saucer, if it can be made to fit
 - Simpler models for distant buildings, for phones
 - Sharing a city by link
 

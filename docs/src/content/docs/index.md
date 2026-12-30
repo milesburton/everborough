@@ -17,8 +17,9 @@ server: everything runs in your browser and is saved there.
 - Generated river, hills, woods, streets, bridges and districts
 - Homes, shops, offices, towers, industry and parks that are built, upgraded and replaced
 - Clear skies, cloud, fog, rain, thunderstorms, snow, tornadoes and floods, with damage and rebuilding
+- A story in seven eras, from village to wilderness and back again: see [The story](/reference/story/)
 - Goals with rewards, and services that open up as the town grows
-- Wildfires, earthquakes, meteors and an alien saucer, met by fire, police, ambulance, army and air force crews
+- Wildfires, earthquakes and meteors, met by fire, police, ambulance, army and air force crews
 - Several cities saved in your browser, reopened exactly as you left them
 - Day and night, traffic, street lamps and lit windows
 - Tools to draw roads, zone land, place emergency services and demolish

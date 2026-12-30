@@ -53,7 +53,7 @@ canvas:focus-visible {
 .stats {
   top: 12px;
   left: 12px;
-  width: 250px;
+  width: 270px;
 }
 h1 {
   margin: 0;
@@ -207,6 +207,18 @@ footer a {
 }
 #cities {
   max-width: 210px;
+}
+#story strong {
+  color: var(--ink);
+}
+#invite {
+  background: var(--homes);
+  border-color: var(--homes);
+  color: #fff;
+  font-weight: 700;
+}
+[data-era="wild"] :is(#build-toggle, #report-toggle, #finances-toggle, #disaster, #build, #balance, .demand) {
+  display: none;
 }
 #goals-panel {
   margin-top: 10px;

@@ -1,6 +1,7 @@
 import { GRID } from '../config.ts';
 import { roadCost } from './commands.ts';
 import { COST, capacity } from './economy.ts';
+import { isEnding, launchSite } from './eras.ts';
 import { dailyBalance, LOANS, TAX } from './finance.ts';
 import { cellsOf, cellsTaken } from './lots.ts';
 import {
@@ -165,6 +166,13 @@ const serviceCommand = (state: CityState): readonly Command[] | undefined => {
     : undefined;
 };
 
+/** When the time comes, the launch site goes on the edge of town. */
+const launchCommand = (state: CityState): readonly Command[] => {
+  if (state.era !== 'launch' || launchSite(state.lots) || state.funds < COST.launch) return [];
+  const site = cheapest(plotsForStations(state), (lot) => -fromCentre(lot));
+  return site ? [{ type: 'buildService', lot: site.id, service: 'launch', why: { kind: 'launch' } }] : [];
+};
+
 /** Taxes rise a little when money is tight, and fall when there is plenty. */
 const TAX_REVIEW = 120;
 const taxCommand = ({ day, funds, population, taxRate, ...city }: CityState): readonly Command[] => {
@@ -216,6 +224,9 @@ const redevelop = (state: CityState): readonly Command[] => {
  */
 export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): readonly Command[] => {
   if (!state.autoMayor || state.day % MEETING_EVERY !== 0) return [];
+  if (isEnding(state)) return [];
+  const site = launchCommand(state);
+  if (site.length > 0) return site;
   const taxes = taxCommand(state);
   if (taxes.length > 0) return taxes;
   const service = serviceCommand(state);

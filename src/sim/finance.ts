@@ -1,3 +1,4 @@
+import { isEnding } from './eras.ts';
 import type { CityState, Loan } from './types.ts';
 
 export const TAX = { lowest: 5, usual: 10, highest: 15 } as const;
@@ -73,6 +74,8 @@ export interface Settlement {
 /** Closes the books for the day. Debts can wait: nothing is ever taken from an empty purse. */
 export const settle = (state: CityState): Settlement => {
   const { funds, loans, day, rescued } = state;
+  // Nobody is left to send a bill.
+  if (state.era === 'wild') return { funds, loans: [] };
   const { total, loans: payment } = budgetOf(state);
   const short = funds + total < 0;
   const paid = short
@@ -83,6 +86,7 @@ export const settle = (state: CityState): Settlement => {
     after < RESCUE.below &&
     total < 5 &&
     state.population > 0 &&
+    !isEnding(state) &&
     day - (rescued ?? -RESCUE.every) >= RESCUE.every;
   return {
     funds: needy ? after + RESCUE.amount : after,

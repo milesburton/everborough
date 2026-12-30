@@ -10,6 +10,8 @@ export interface Placement {
   readonly scale: number;
   readonly rise?: number;
   readonly tint?: number;
+  /** Rolls the model about its own x axis, for turning blades. */
+  readonly spin?: number;
   /** Chooses a colour scheme, from 0 up to 1. */
   readonly skin?: number;
 }
@@ -54,7 +56,7 @@ export const createInstances = (models: Models, group: Group, { castShadow = tru
       list.forEach((p, i) => {
         skin?.setX(i, Math.floor((p.skin ?? 0) * skins));
         dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0, p.turn, 0);
+        dummy.rotation.set(p.spin ?? 0, p.turn, 0, 'YXZ');
         dummy.scale.set(p.scale, p.scale * (p.rise ?? 1), p.scale);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix as Matrix4);

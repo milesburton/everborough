@@ -9,13 +9,16 @@ import {
   type Texture,
   Vector3,
 } from 'three';
+import { GRID } from '../config.ts';
 import { METEOR_FALL, shaking } from '../sim/disasters.ts';
+import { cleanShare, FADING_DAYS, launchSite } from '../sim/eras.ts';
 import { FAULT_REACH } from '../sim/fault.ts';
 import { hash } from '../sim/random.ts';
 import { drive, FLEETS, flies, SPEED, targetSpot } from '../sim/response.ts';
 import { heightAt, type Terrain } from '../sim/terrain.ts';
 import type { CityState, Lot, Unit, UnitKind } from '../sim/types.ts';
 import type { ModelId, Models } from './assets.ts';
+import { PAD } from './catalog.ts';
 import { BRIDGE_RISE, onLot, turnFor } from './city.ts';
 import { createInstances, type Placement } from './instances.ts';
 import type { Atmosphere } from './materials.ts';
@@ -48,6 +51,7 @@ interface Stream {
 
 const WATER: Triple = [0.72, 0.88, 1];
 const TRACER: Triple = [1, 0.85, 0.35];
+const STEAM: Triple = [0.86, 0.86, 0.88];
 const DUST: Triple = [0.62, 0.52, 0.4];
 const FIREBALL: Triple = [1, 0.48, 0.12];
 const PER_STREAM = 18;
@@ -162,6 +166,33 @@ interface Pose {
   turn: number;
 }
 
+const TURBINES = 30;
+/** Breezy spots in the hills round the city, for wind turbines. */
+const windySpots = (
+  seed: number,
+): readonly { readonly x: number; readonly z: number; readonly y: number }[] =>
+  Array.from({ length: 500 }, (_, i) => {
+    const angle = hash(seed, i, 931) * Math.PI * 2;
+    const reach = GRID * (0.4 + hash(seed, i, 932) * 0.16);
+    const [x, z] = [GRID / 2 + Math.cos(angle) * reach, GRID / 2 + Math.sin(angle) * reach];
+    return { x, z, y: heightAt(seed, x, z) };
+  })
+    .filter(({ y }) => y > 0.6 && y < 8)
+    .reduce<{ x: number; z: number; y: number }[]>((kept, spot) => {
+      if (
+        kept.length < TURBINES &&
+        kept.every((other) => Math.hypot(other.x - spot.x, other.z - spot.z) > 4.5)
+      )
+        kept.push(spot);
+      return kept;
+    }, []);
+const TURBINE_SCALE = 2.1;
+const HUB = { x: -0.24, y: 1.68 } as const;
+
+/** Days a rocket takes to climb out of sight, and when the next one is rolled out. */
+const CLIMB_DAYS = 9;
+const ROLLOUT_DAY = 7;
+
 /** Draws emergency vehicles, aircraft, the saucer and the meteor. */
 export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atmosphere, dot: Texture) => {
   const group = new Group();
@@ -172,6 +203,7 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
   const terrainWidth = Math.sqrt(terrain.cells.length);
   const poses = new Map<number, Pose>();
   const saucer = new Vector3();
+  const breezy = windySpots(terrain.seed);
   let saucerSeen = -1;
 
   const groundPose = (unit: Unit, ahead: number): Pose => {
@@ -259,6 +291,61 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
           arc: 0,
           size: 1.6,
         });
+    }
+
+    // Turbines go up as industry is cleaned, and come down one by one once everyone has gone.
+    const clean = ['clean', 'launch', 'departure', 'wild'].includes(state.era);
+    const faded = state.era === 'wild' ? (day - state.eraSince) / FADING_DAYS : 0;
+    const share = !clean ? 0 : state.era === 'clean' ? cleanShare(state) : 1 - faded;
+    const still = state.era === 'wild';
+    for (const [i, spot] of breezy.slice(0, Math.max(0, Math.round(breezy.length * share))).entries()) {
+      const turn = 0.5 + hash(i, 933) * 0.5;
+      placements.push({ model: 'response/turbine', ...spot, turn, scale: TURBINE_SCALE });
+      placements.push({
+        model: 'response/turbine-blades',
+        x: spot.x + Math.cos(turn) * HUB.x * TURBINE_SCALE,
+        y: spot.y + HUB.y * TURBINE_SCALE,
+        z: spot.z - Math.sin(turn) * HUB.x * TURBINE_SCALE,
+        turn,
+        spin: still || steady ? i : time * (1.3 + hash(i, 934) * 0.5) + i,
+        scale: TURBINE_SCALE,
+      });
+    }
+
+    const site = launchSite(state.lots);
+    if (site && (site.status === 'building' || site.status === 'active')) {
+      const { x, z } = onLot(site, PAD.x, PAD.z);
+      const rocket = {
+        model: 'response/rocket',
+        x,
+        z,
+        turn: turnFor(site.facing),
+        scale: PAD.scale,
+      } as const;
+      const since = state.launched === undefined ? 99 : day + ahead - state.launched;
+      if (site.status === 'building' && site.progress > 0.6)
+        placements.push({ ...rocket, y: 0.05, rise: (site.progress - 0.6) / 0.4 });
+      else if (site.status === 'active' && since >= ROLLOUT_DAY) placements.push({ ...rocket, y: 0.05 });
+      if (since < CLIMB_DAYS) {
+        const height = 0.05 + 0.75 * since * since;
+        placements.push({ ...rocket, y: height });
+        flows.push({ from: [x, height, z], to: [x, height - 3.2, z], colour: FIREBALL, arc: 0, size: 1.5 });
+        flows.push({
+          from: [x, height - 1.5, z],
+          to: [x + 1.4, Math.max(0.2, height - 9), z + 0.8],
+          colour: STEAM,
+          arc: 0,
+          size: 2.6,
+        });
+        if (since < 3.5)
+          for (const [dx, dz] of [
+            [3, 0],
+            [-3, 0],
+            [0, 3],
+            [0, -3],
+          ] as const)
+            flows.push({ from: [x, 0.3, z], to: [x + dx, 0.9, z + dz], colour: STEAM, arc: 0.5, size: 2.2 });
+      }
     }
 
     const age = disaster ? day - disaster.since + ahead : 0;

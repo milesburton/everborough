@@ -1,9 +1,9 @@
 ---
-title: "Proposal: eras, from village to space and back to nature"
+title: "Decision: eras, from village to wilderness and back"
 description: A long arc in which the city modernises, leaves Earth, and the land goes wild again.
 ---
 
-**Status:** direction set by Miles on 29 December 2026. The details below are proposals, and nothing is built.
+**Status:** accepted and built, 30 December 2026. See [the story](/reference/story/) for how it works.
 
 **Miles:** "The game should evolve to the point the populus flies into space and the earth is returned to nature. The
 building types would evolve (demolished and upgraded) over time." Also: "there shouldn't be a time limit. The game
@@ -14,18 +14,6 @@ far into sci-fi - this is not star trek". On length: "Three hours sounds good."
 
 The city has no time limit, but it runs out of things to do. In a 200-year test it stopped spreading once the map was
 full, after about 20 years. Eras give it somewhere to go.
-
-## Proposed eras
-
-| Era | What changes | Moves on when |
-| --- | --- | --- |
-| 1. Village | Cottages, small shops and workshops | The population grows |
-| 2. Town | Terraces, offices and heavier industry | The population grows |
-| 3. Modern city | Towers. Today's game ends here | The city is large and well served |
-| 4. Clean city | Old industry is demolished. Solar power, wind turbines and more parks | Most old industry has been replaced |
-| 5. Looking up | Dishes and a launch site appear beside an otherwise ordinary city | The launch site is finished |
-| 6. Departure | Plain rockets carry people away, a few at a time. Districts empty and go dark | Nobody is left |
-| 7. Wild | Roads crack and vanish, buildings crumble, and woods spread over everything | Never. It keeps running |
 
 ## Principles
 
@@ -46,14 +34,11 @@ All of this is CC0 and by Kenney, checked on 29 December 2026:
 - [City Kit (Industrial)](https://opengameart.org/content/city-kit-industrial), already used: solar panels and wind turbines
 - [Nature Kit](https://opengameart.org/content/nature-kit), already used: trees, plants, stumps and rocks for the wild era
 
-There is no tall rocket among these, so another CC0 model is needed. The kit's spacecraft look too much like science fiction.
+The rocket is stacked from the Space Kit's fins, tanks and nose cone, with its orange trim painted white. The kit's spacecraft were
+left out because they look too much like science fiction.
 
-## Suggested order
+## Settled along the way
 
-1. Eras 1 to 4, with buildings replaced as the city modernises
-2. The spaceport, launches and an emptying city
-3. The return to nature
-
-## Still to decide
-
-- After the wild era, should new settlers be able to arrive and start again on the same land?
+- **Settlers can return.** Miles: "Yes". The valley keeps its trees, and the story starts again.
+- **The alien saucer is out for now.** It was only meant as a bit of fun, and it does not fit the tone. The code is parked in
+  `src/sim/disasters.ts`, ready to come back.
