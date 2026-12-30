@@ -24,7 +24,6 @@ description: What is done and what could come next.
 ## Later
 
 - Curved and angled roads
-- Sound
 - The alien saucer, if it can be made to fit
 - Simpler models for distant buildings, for phones
 - Sharing a city by link
