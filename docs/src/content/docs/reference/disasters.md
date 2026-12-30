@@ -13,8 +13,8 @@ description: What can go wrong, who responds, and how the city recovers.
 | Meteor strike | Seen eight days ahead. Flattens where it lands and starts fires around it |
 | Tornado and flood | Weather that also wrecks buildings: see [Weather](../../reference/weather/) |
 
-Start one from the **Disaster** menu, or let them happen. Above 1,200 people, one strikes about every two years
-on average. Untick **Random** to stop that, along with accidental house fires. Lightning, tornadoes and
+Start one from the **Disaster** menu, or let them happen. Above 800 people, one strikes about a year
+after the last one ended, on average. Wildfires are the most likely in the dry season. Untick **Random** to stop that, along with accidental house fires. Lightning, tornadoes and
 floods still come with the weather.
 
 Only one disaster from the first four rows runs at a time.
@@ -50,9 +50,24 @@ The woods are part of the simulation, in patches of three by three tiles.
 - The dry season, June to October, makes it spread faster. Rain and snow slow it.
 - Roads and buildings stop it, but embers can set buildings within about four tiles alight.
 - Helicopters drop water on the burning woods closest to buildings. Neighbouring boroughs always send two.
+- Water bombers join in once three patches are alight: see below.
 - Burnt trees stand charred for five months, then grow back from saplings over about two and a half years.
 
 Fires vary a lot, from a dozen patches to more than a hundred. Smoke from a large one turns the sky orange.
+
+### Water bombers
+
+![A yellow and red flying boat dropping a sheet of water along a burning hillside](../../../assets/water-bomber.webp)
+
+Two large flying boats come from outside the borough, and a third flies in if the city has an air base. Each one:
+
+1. picks a straight stretch of river without bridges, handy for the fire
+2. comes down and skims along it to fill its tank
+3. climbs away and drops the load in a line across the freshest part of the fire
+4. goes back for more until the fire is out.
+
+They cannot turn on the spot, so a drop takes some lining up. In tests on four cities, with eight fires each, they cut the woodland
+burnt by 17% to 42%.
 
 ## Fire
 
@@ -104,6 +119,7 @@ count going.
 
 - `src/sim/disasters.ts`: what each disaster does, and how fire spreads between buildings
 - `src/sim/forest.ts` and `src/sim/wildfire.ts`: the woods, and how they burn
+- `src/sim/bomber.ts`: how the water bombers fly, fill up and choose a target
 - `src/sim/fault.ts`: the crack, and what it breaks
 - `src/sim/response.ts`: calls, dispatch, routes and vehicles
 - `src/sim/growth.ts`: burning, clearing and rebuilding one plot

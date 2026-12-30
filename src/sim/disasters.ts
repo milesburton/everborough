@@ -57,7 +57,9 @@ export const faultForce = (
 /** Days between a meteor being seen and landing. */
 export const METEOR_FALL = 8;
 /** A town smaller than this is left in peace. */
-const MIN_POPULATION = 1200;
+const MIN_POPULATION = 800;
+/** The chance of trouble on any quiet day: about once a year. */
+const DAILY_CHANCE = 1 / 330;
 
 export const isBuilt = (lot: Lot): boolean => lot.status === 'active' && lot.zone !== 'park';
 
@@ -136,8 +138,11 @@ const jetsOver = (state: CityState): number =>
 export const stepDisaster = (state: CityState): CityState => {
   const { disaster, seed, day } = state;
   if (!disaster) {
-    if (!state.disasters || state.population < MIN_POPULATION || hash(seed, day, 804) > 1 / 800) return state;
-    const kinds: readonly DisasterKind[] = ['fire', isDry(day) ? 'wildfire' : 'fire', 'earthquake', 'meteor'];
+    if (!state.disasters || state.population < MIN_POPULATION || hash(seed, day, 804) > DAILY_CHANCE)
+      return state;
+    const kinds: readonly DisasterKind[] = isDry(day)
+      ? ['wildfire', 'wildfire', 'fire', 'earthquake', 'meteor']
+      : ['fire', 'fire', 'earthquake', 'meteor'];
     return beginDisaster(state, kinds[Math.floor(hash(seed, day, 805) * kinds.length)] as DisasterKind);
   }
   if (disaster.kind === 'wildfire') {

@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  Euler,
   Group,
   NormalBlending,
   Points,
@@ -10,6 +11,7 @@ import {
   Vector3,
 } from 'three';
 import { GRID } from '../config.ts';
+import { glide, RUN, runProgress } from '../sim/bomber.ts';
 import { METEOR_FALL, shaking } from '../sim/disasters.ts';
 import { cleanShare, FADING_DAYS, launchSite } from '../sim/eras.ts';
 import { FAULT_REACH } from '../sim/fault.ts';
@@ -30,11 +32,19 @@ const MODELS: Readonly<Record<UnitKind, ModelId>> = {
   truck: 'response/army-truck',
   digger: 'response/army-digger',
   helicopter: 'response/helicopter',
+  bomber: 'response/bomber',
   jet: 'response/jet',
 };
 const GROUND_SCALE = 0.16;
 const HELICOPTER_HEIGHT = 8.6;
 const JET_HEIGHT = 11;
+const BOMBER_CRUISE = 8.5;
+/** The hull just cuts the water at this height. */
+const BOMBER_SKIM = -0.12;
+const BOMBER_DROP = 4.2;
+const PROPELLERS = { x: 0.683, y: 0.24, z: 0.363 } as const;
+/** Seconds a falling sheet of water stays in the air behind the plane. */
+const FALL_SECONDS = 1.6;
 const SAUCER_HEIGHT = 10;
 const LANE = 0.15;
 
@@ -50,12 +60,13 @@ interface Stream {
 }
 
 const WATER: Triple = [0.72, 0.88, 1];
+const SPRAY: Triple = [0.9, 0.96, 1];
 const TRACER: Triple = [1, 0.85, 0.35];
 const STEAM: Triple = [0.86, 0.86, 0.88];
 const DUST: Triple = [0.62, 0.52, 0.4];
 const FIREBALL: Triple = [1, 0.48, 0.12];
 const PER_STREAM = 18;
-const MAX_STREAMS = 60;
+const MAX_STREAMS = 110;
 const MAX_BEACONS = 80;
 
 const createStreams = (atmosphere: Atmosphere, map: Texture) => {
@@ -164,6 +175,15 @@ interface Pose {
   y: number;
   z: number;
   turn: number;
+  pitch?: number;
+  bank?: number;
+}
+
+/** A sheet of water let go by a plane. */
+interface Curtain {
+  readonly at: Triple;
+  readonly heading: number;
+  readonly born: number;
 }
 
 const TURBINES = 30;
@@ -203,6 +223,7 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
   const terrainWidth = Math.sqrt(terrain.cells.length);
   const poses = new Map<number, Pose>();
   const saucer = new Vector3();
+  let curtains: readonly Curtain[] = [];
   const breezy = windySpots(terrain.seed);
   let saucerSeen = -1;
 
@@ -248,6 +269,115 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
       z,
       turn: old.turn + swing * Math.min(1, dt * 5),
     };
+  };
+
+  /** Low over the river to fill up, low again over the fire, and above the hills in between. */
+  const bomberPose = (state: CityState, unit: Unit, dt: number, ahead: number): Pose => {
+    const now = glide(state.seed, unit, ahead);
+    const flight = now.flight;
+    const heading = flight?.heading ?? 0;
+    const ground = Math.max(
+      ...[0, 3, 6].map((far) =>
+        heightAt(state.seed, now.x + Math.cos(heading) * far, now.z + Math.sin(heading) * far),
+      ),
+    );
+    const cruise = Math.max(BOMBER_CRUISE, ground + 5);
+    const target = targetSpot(state, now.target);
+    const height = (() => {
+      if (!flight || now.mode === 'back') return cruise;
+      if (flight.stage === 'scoop') {
+        const along = runProgress(now.x, flight.run);
+        const down = Math.min(1, Math.max(0, along / RUN.descend));
+        const up = Math.min(1, Math.max(0, (along - RUN.descend - RUN.skim) / RUN.climb));
+        const low = (1 - (1 - down) ** 2) * (1 - up * up);
+        return BOMBER_SKIM + (BOMBER_CRUISE - BOMBER_SKIM) * (1 - low);
+      }
+      const near = target ? Math.hypot(target.x - now.x, target.z - now.z) : 99;
+      const dive = flight.stage === 'drop' ? 1 : flight.stage === 'attack' ? Math.max(0, 1 - near / 16) : 0;
+      return cruise + (Math.max(0, ground) + BOMBER_DROP - cruise) * dive;
+    })();
+    const old = poses.get(unit.id);
+    const turn = Math.PI / 2 - heading;
+    if (!old) return { x: now.x, y: height, z: now.z, turn };
+    const soft = Math.min(1, dt * 7);
+    const x = old.x + (now.x - old.x) * soft;
+    const z = old.z + (now.z - old.z) * soft;
+    const y = old.y + (height - old.y) * Math.min(1, dt * (flight?.stage === 'scoop' ? 6 : 2));
+    const swing = Math.atan2(Math.sin(turn - old.turn), Math.cos(turn - old.turn)) * soft;
+    const travelled = Math.hypot(x - old.x, z - old.z);
+    const still = travelled < 1e-4 || dt <= 0;
+    const lean = still ? (old.bank ?? 0) : Math.max(-0.75, Math.min(0.75, (-swing / travelled) * 3));
+    const nose = still ? (old.pitch ?? 0) : Math.max(-0.4, Math.min(0.4, Math.atan2(old.y - y, travelled)));
+    const ease = Math.min(1, dt * 3);
+    return {
+      x,
+      y,
+      z,
+      turn: old.turn + swing,
+      pitch: (old.pitch ?? 0) + (nose - (old.pitch ?? 0)) * ease,
+      bank: (old.bank ?? 0) + (lean - (old.bank ?? 0)) * ease,
+    };
+  };
+
+  /** The plane, its propellers, spray from the hull and the water it lets go. */
+  const drawBomber = (unit: Unit, pose: Pose, steady: boolean) => {
+    const time = atmosphere.uTime.value;
+    const { x, y, z, turn, pitch = 0, bank = 0 } = pose;
+    const body: Placement = { model: 'response/bomber', x, y, z, turn, scale: 1, spin: pitch, roll: bank };
+    const place = (offset: Vector3): Triple => {
+      const at = offset.applyEuler(new Euler(pitch, turn, bank, 'YXZ'));
+      return [x + at.x, y + at.y, z + at.z];
+    };
+    const blades = [-1, 1].map((side): Placement => {
+      const at = place(new Vector3(PROPELLERS.x * side, PROPELLERS.y, PROPELLERS.z));
+      return {
+        ...body,
+        model: 'response/bomber-propeller',
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        roll: steady ? 0 : time * 31 * side,
+      };
+    });
+    const flows: Stream[] = [];
+    if (unit.flight?.stage === 'scoop' && y < 0.35)
+      for (const side of [-1, 1])
+        flows.push({
+          from: place(new Vector3(0.3 * side, -0.12, -0.1)),
+          to: place(new Vector3(1 * side, -0.1, -3)),
+          colour: SPRAY,
+          arc: 0.22,
+          size: 0.42,
+        });
+    const last = curtains.findLast((one) => one.born <= time);
+    const gap = last ? Math.hypot(last.at[0] - x, last.at[2] - z) : 99;
+    if (unit.flight?.stage === 'drop' && unit.flight.water > 0.01 && gap > 1.1)
+      curtains = [
+        ...curtains.slice(-24),
+        { at: place(new Vector3(0, -0.25, -0.3)), heading: Math.PI / 2 - turn, born: time },
+      ];
+    return { placements: [body, ...blades], flows };
+  };
+
+  /** Water spreads into a mist as it falls. */
+  const fallingWater = (seed: number): readonly Stream[] => {
+    const time = atmosphere.uTime.value;
+    curtains = curtains.filter(({ born }) => time - born < FALL_SECONDS && time >= born);
+    return curtains.flatMap(({ at: [x, y, z], heading, born }) => {
+      const age = (time - born) / FALL_SECONDS;
+      const [dx, dz] = [Math.cos(heading), Math.sin(heading)];
+      const floor = heightAt(seed, x + dx * 1.6, z + dz * 1.6) + 0.2;
+      const top = y + (floor - y) * age * age;
+      return [-0.45, 0.45].map(
+        (side): Stream => ({
+          from: [x + dx * age * 1.6 - dz * side, top, z + dz * age * 1.6 + dx * side],
+          to: [x + dx * 1.6 - dz * side * 2.4, Math.max(floor, top - 2.2), z + dz * 1.6 + dx * side * 2.4],
+          colour: SPRAY,
+          arc: 0,
+          size: 1.1 + age,
+        }),
+      );
+    });
   };
 
   /** Returns how hard the ground is shaking, 0 to 1. */
@@ -391,6 +521,14 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
     const seen = new Set<number>();
     for (const unit of state.units) {
       seen.add(unit.id);
+      if (unit.kind === 'bomber') {
+        const pose = bomberPose(state, unit, dt, ahead);
+        poses.set(unit.id, pose);
+        const drawn = drawBomber(unit, pose, steady);
+        placements.push(...drawn.placements);
+        flows.push(...drawn.flows);
+        continue;
+      }
       const pose = flies(unit.kind) ? airPose(state, unit, dt) : groundPose(unit, ahead);
       poses.set(unit.id, pose);
       const target = unit.mode === 'working' ? targetSpot(state, unit.target) : undefined;
@@ -426,6 +564,7 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
           size: 0.3,
         });
     }
+    flows.unshift(...fallingWater(state.seed));
     for (const id of poses.keys()) if (!seen.has(id)) poses.delete(id);
 
     layer.update([...placements, ...state.lots.flatMap((lot) => parkedAt(lot, state.units))]);

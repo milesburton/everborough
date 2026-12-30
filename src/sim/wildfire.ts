@@ -1,3 +1,4 @@
+import { soakedBy } from './bomber.ts';
 import { neighbours, PATCHES_ACROSS, patchAt, patchCentre, REGROWTH, woodland } from './forest.ts';
 import { hash } from './random.ts';
 import { cellX, cellZ } from './terrain.ts';
@@ -68,6 +69,7 @@ export const wildfireStart = (state: CityState): Pick<Disaster, 'x' | 'z' | 'hea
 const waterOn = ({ units }: CityState): ReadonlyMap<number, number> => {
   const drops = new Map<number, number>();
   const add = (patch: number, amount: number) => drops.set(patch, (drops.get(patch) ?? 0) + amount);
+  for (const [patch, amount] of units.flatMap(soakedBy)) add(patch, amount);
   for (const unit of units)
     if (unit.kind === 'helicopter' && unit.mode === 'working' && unit.target < 0) {
       add(-unit.target - 1, 0.4);

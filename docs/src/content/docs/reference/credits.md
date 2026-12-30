@@ -20,13 +20,14 @@ licence file in each Kenney download was checked on 29 December 2026.
 | [Tower Defense Kit](https://opengameart.org/content/tower-defense-kit) | 2.1 | Alien saucer and beam, not used at the moment |
 | [Space Kit (remade)](https://opengameart.org/content/space-kit-remade) | 2.0 | Rocket and launch site |
 
-Two aircraft come from other artists. Their downloads have no licence file, so this relies on the CC0 mark on each page,
-seen on 29 December 2026.
+Three aircraft come from other artists. Their downloads have no licence file, so this relies on the CC0 mark on each page,
+seen on 29 and 30 December 2026.
 
 | Model | Source |
 | --- | --- |
 | Helicopter | [Simple helicopter](https://opengameart.org/content/simple-helicopter) on OpenGameArt |
 | Jet | [Medical Jet](https://opengameart.org/content/medical-jet) by rubengc, repainted without its medical markings |
+| Water bomber | [Twin turboprop rigged airplane](https://opengameart.org/content/twin-turboprop-rigged-airplane-low-poly) by mfonasd, with a hull and floats added, the wheels removed and new paint |
 
 The toolbar pictures are Kenney's own previews, plus renders of the helicopter and rocket.
 

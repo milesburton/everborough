@@ -54,7 +54,12 @@ const ENTRIES: readonly Entry[] = [
   service('police', 'Police', 'police', 'Click beside a road to build a police station.'),
   service('hospital', 'Hospital', 'hospital', 'Click beside a road to build a hospital.'),
   service('army', 'Army', 'army', 'Click beside a road. The army rescues people and clears rubble.'),
-  service('airbase', 'Air base', 'airbase', 'Click beside a road. Helicopters fight fires and wildfires.'),
+  service(
+    'airbase',
+    'Air base',
+    'airbase',
+    'Click beside a road. Helicopters fight fires, and another water bomber joins in against wildfires.',
+  ),
   service(
     'launch',
     'Launch site',

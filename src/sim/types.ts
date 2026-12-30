@@ -63,7 +63,18 @@ export interface Lot extends LotSite {
   readonly trapped?: number;
 }
 
-export type UnitKind = 'engine' | 'ambulance' | 'police' | 'truck' | 'digger' | 'helicopter' | 'jet';
+export type UnitKind =
+  'engine' | 'ambulance' | 'police' | 'truck' | 'digger' | 'helicopter' | 'bomber' | 'jet';
+
+/** Where a water bomber is in its round of filling up and dropping. */
+export interface Flight {
+  readonly stage: 'approach' | 'scoop' | 'attack' | 'drop';
+  readonly heading: number;
+  /** How full the tank is, 0 to 1. */
+  readonly water: number;
+  /** The stretch of river it fills up from: where it joins, and which way it flies. */
+  readonly run: { readonly start: number; readonly way: 1 | -1 };
+}
 
 /** A vehicle on a call. Vehicles waiting at their station are not listed. */
 export interface Unit {
@@ -78,6 +89,8 @@ export interface Unit {
   readonly route: readonly number[];
   readonly x: number;
   readonly z: number;
+  /** Water bombers only. */
+  readonly flight?: Flight;
 }
 
 export type DisasterKind = 'fire' | 'wildfire' | 'earthquake' | 'meteor' | 'saucer';

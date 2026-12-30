@@ -141,6 +141,14 @@ const hub = (mesh: Mesh): Mesh => ({
 
 const helicopter = await embedded('tools/source/helicopter.glb');
 const jet = await embedded('tools/source/jet.glb');
+const bomber = await io.read('tools/source/water-bomber.glb');
+/** The airliner is 29 units across. This makes it about four tiles. */
+const bomberPart = (name: string): Mesh =>
+  turn(
+    readModel(bomber, (n) => n.getName() === name),
+    (v) => v,
+    0.145,
+  );
 const isRotor = (name: string) => name.startsWith('cylinder2');
 const upright = ([x, y, z]: Vec): Vec => [-x, -z, -y];
 
@@ -182,6 +190,15 @@ const models: Readonly<Record<string, Mesh>> = {
     upright,
     26,
   ),
+  bomber: bomberPart('body'),
+  'bomber-propeller': bomberPart('propeller'),
+  'tent-small': await plainModel('tent_smallOpen'),
+  'tent-large': await plainModel('tent_detailedClosed'),
+  dumpster: centre(await kenney('/dumpster.glb', keep)),
+  box: centre(await kenney('/box.glb', keep)),
+  tyre: centre(await kenney('/debris-tire.glb', keep)),
+  scrap: centre(await kenney('/debris-plate-a.glb', keep)),
+  'garbage-truck': centre(await kenney('/garbage-truck.glb', keep)),
   jet: raise(
     centre(turn(bake(readModel(jet.document), jet.sample, plain, true), ([x, y, z]) => [-z, y, x], 0.02)),
     -0.95,

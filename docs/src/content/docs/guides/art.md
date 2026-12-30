@@ -25,7 +25,8 @@ the saucer, helicopter, jet and army vehicles. Their textures are baked
 into vertex colours, so they share one material. It also repaints the army vehicles olive, and removes the red cross
 markings from the jet because that emblem is protected by law.
 
-The helicopter and jet were converted to GLB with Blender 5.3.1 and are kept in `tools/source/`. To rebuild the pack, run
+The helicopter and jet were converted to GLB with Blender 5.3.1 and are kept in `tools/source/`. The water bomber comes from an airliner:
+`tools/water-bomber.py` removes its wheels, adds a hull and floats and repaints it. To rebuild the pack, run
 `npm run assets:response -- <folder holding the extracted Kenney packs>`.
 
 ## Rules

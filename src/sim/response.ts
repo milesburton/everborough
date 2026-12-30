@@ -1,4 +1,5 @@
 import { GRID } from '../config.ts';
+import { BOMBER_SPEED, callBombers, flyBomber } from './bomber.ts';
 import { besideRoad, openRoads, ROAD_TARGET } from './fault.ts';
 import { patchCentre } from './forest.ts';
 import { frontage } from './lots.ts';
@@ -31,12 +32,13 @@ export const SPEED: Readonly<Record<UnitKind, number>> = {
   truck: 2.2,
   digger: 2.4,
   helicopter: 3.2,
+  bomber: BOMBER_SPEED,
   jet: 7,
 };
 
 export const OUTSIDE = 0;
 export const SAUCER = 0;
-const FLIES: ReadonlySet<UnitKind> = new Set(['helicopter', 'jet']);
+const FLIES: ReadonlySet<UnitKind> = new Set(['helicopter', 'bomber', 'jet']);
 export const flies = (kind: UnitKind): boolean => FLIES.has(kind);
 
 const centreOf = (lot: Lot) => ({ x: lot.x + 1, z: lot.z + 1 });
@@ -242,6 +244,8 @@ const stillNeeded = (state: CityState, unit: Unit, lot: Lot | undefined): boolea
   switch (unit.kind) {
     case 'jet':
       return state.disaster?.kind === 'saucer';
+    case 'bomber':
+      return state.blazes.length > 0;
     case 'helicopter':
       return unit.target < 0
         ? state.blazes.some(({ patch }) => patch === -unit.target - 1)
@@ -266,6 +270,10 @@ const moveUnit = (
   roads: () => ReadonlySet<number>,
   unit: Unit,
 ): Unit | undefined => {
+  if (unit.kind === 'bomber') {
+    const others = state.units.filter((other) => other.kind === 'bomber' && other.id !== unit.id);
+    return flyBomber(state, unit, new Set(others.map((other) => -other.target - 1)));
+  }
   const speed = SPEED[unit.kind];
   const home = lots.get(unit.home);
   const target = lots.get(unit.target);
@@ -307,7 +315,7 @@ export const stepUnits = (state: CityState): readonly Unit[] => {
     .map(rerouted)
     .map((unit) => moveUnit(state, lots, roads, unit))
     .filter((unit) => unit !== undefined);
-  return dispatch({ ...state, units: moved });
+  return callBombers(state, dispatch({ ...state, units: moved }));
 };
 
 /** How many of each vehicle are at work on a lot. */

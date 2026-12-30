@@ -14,7 +14,7 @@ export const cellZ = (index: number): number => Math.floor(index / GRID);
 export const inGrid = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < GRID && z < GRID;
 
 /** The river runs west to east, meandering south of the town centre. */
-const riverCentre = (seed: number, x: number): number =>
+export const riverCentre = (seed: number, x: number): number =>
   GRID * 0.63 + (noise(seed + 11, x / 34, 0) - 0.5) * 26 + (noise(seed + 12, x / 13, 0) - 0.5) * 7;
 
 const riverHalfWidth = (seed: number, x: number): number => 3 + noise(seed + 13, x / 22, 0) * 2.4;

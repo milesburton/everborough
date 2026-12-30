@@ -1,10 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { GRID } from '../src/config.ts';
+import { BOMBER_SPEED, bombersWanted, chooseRun, glide, RUN } from '../src/sim/bomber.ts';
 import { advance, createCity, createTown, createWorld, tick, type World } from '../src/sim/city.ts';
 import { applyCommand, attempt } from '../src/sim/commands.ts';
 import { faultForce, shaking } from '../src/sim/disasters.ts';
 import { hasTree, neighbours, patchAt, patchCentre, REGROWTH, woodland } from '../src/sim/forest.ts';
 import { GOALS, goalsReached, isMet, isUnlocked, openGoals } from '../src/sim/goals.ts';
 import { deserialise, serialise } from '../src/sim/save.ts';
+import { riverCentre, riverDistance } from '../src/sim/terrain.ts';
 import type { CityState, DisasterKind, Service } from '../src/sim/types.ts';
 import { isDry } from '../src/sim/wildfire.ts';
 import { alertFor } from '../src/ui/hud.ts';
@@ -87,6 +90,66 @@ describe('wildfire', () => {
   it('does not start on a map with no town', () => {
     const empty = createCity(SEED);
     expect(strike(empty, 'wildfire')).toBe(empty);
+  });
+});
+
+describe('water bombers', () => {
+  const planes = (day: CityState) => day.units.filter((unit) => unit.kind === 'bomber');
+  let story: readonly CityState[];
+  beforeAll(() => {
+    story = days(strike(inMonth(city, 7), 'wildfire'), 200);
+  });
+
+  it('fill up from the river, drop on the fire, and go home when it is out', () => {
+    const stages = new Set(story.flatMap(planes).map((plane) => plane.flight?.stage));
+    expect(stages).toEqual(new Set(['approach', 'scoop', 'attack', 'drop']));
+    for (const plane of story.flatMap(planes)) {
+      const { stage, water = 0 } = plane.flight ?? {};
+      if (stage === 'scoop' && water > 0 && water < 1 && plane.mode !== 'back')
+        expect(riverDistance(SEED, plane.x, plane.z)).toBeLessThan(0);
+      if (stage === 'approach') expect(water).toBe(0);
+      if (stage === 'attack') expect(water).toBe(1);
+    }
+    expect(Math.max(...story.map((day) => planes(day).length))).toBe(bombersWanted(story[5] as CityState));
+    expect(planes(story.at(-1) as CityState)).toHaveLength(0);
+  });
+
+  it('keep clear of bridges while they are low', () => {
+    const roads = new Set(city.roads);
+    const crossings = city.roads.filter((cell) => world.terrain.cells[cell] === 'water');
+    expect(crossings.length).toBeGreaterThan(0);
+    for (const fire of [10, 60, 110]) {
+      const { start, way } = chooseRun(city, { x: -16, z: 60 }, { x: fire, z: 10 });
+      for (let i = RUN.descend; i <= RUN.descend + RUN.skim; i += 0.5) {
+        const x = start + way * i;
+        const cell = Math.floor(riverCentre(SEED, x)) * GRID + Math.floor(x);
+        if (x >= 0 && x < GRID) expect(roads.has(cell)).toBe(false);
+      }
+    }
+  });
+
+  it('fly the same path however finely a day is divided', () => {
+    const plane = story.flatMap(planes)[0];
+    if (!plane) throw new Error('no plane');
+    const whole = glide(SEED, plane, 1);
+    expect(Math.hypot(whole.x - plane.x, whole.z - plane.z)).toBeLessThanOrEqual(BOMBER_SPEED + 0.01);
+    const half = glide(SEED, glide(SEED, plane, 0.5), 0.5);
+    expect(Math.hypot(half.x - whole.x, half.z - whole.z)).toBeLessThan(0.3);
+  });
+
+  it('save a lot of woodland, on average', () => {
+    const burnt = (help: boolean): number =>
+      [0, 11, 22, 33].reduce((sum, later) => {
+        const month = inMonth(city, 6);
+        const day = month.day + later;
+        const start = strike({ ...month, day, weather: { ...month.weather, until: day + 300 } }, 'wildfire');
+        const last = Array.from({ length: 150 }).reduce<CityState>((state) => {
+          const next = tick(state, world);
+          return help ? next : { ...next, units: next.units.filter((unit) => unit.kind !== 'bomber') };
+        }, start);
+        return sum + last.scorched.length;
+      }, 0);
+    expect(burnt(true)).toBeLessThan(burnt(false) * 0.85);
   });
 });
 
