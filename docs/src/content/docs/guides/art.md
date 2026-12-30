@@ -30,7 +30,7 @@ The helicopter and jet were converted to GLB with Blender 5.3.1 and are kept in 
 
 ## Rules
 
-- CC0 art only, unless the licence is recorded in [Credits and licences](/reference/credits/) and allows
+- CC0 art only, unless the licence is recorded in [Credits and licences](../../reference/credits/) and allows
   redistribution.
 - Do not use names, logos or models from other city-building games.
 - One tile is one unit. Plots are two by two, and models face +z, towards the road.

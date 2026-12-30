@@ -3,10 +3,14 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
+  site: 'https://milesburton.com',
+  base: '/everborough/docs',
   integrations: [
     starlight({
       title: 'Everborough docs',
       description: 'How the evolving city works, and how to change it.',
+      favicon: '/favicon.svg',
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/milesburton/everborough' }],
       locales: { root: { label: 'English', lang: 'en-GB' } },
       sidebar: [
         { label: 'Overview', slug: 'index' },

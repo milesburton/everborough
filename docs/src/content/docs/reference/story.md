@@ -18,6 +18,10 @@ The panel shows the current era and what comes next.
 
 Small, silly news items turn up along the way. None of them matter.
 
+![A rocket leaving the edge of the city](../../../assets/launch.webp)
+
+![The city years later, sinking into woodland](../../../assets/wilderness.webp)
+
 ## If you run the city
 
 - **You decide when people leave.** The launch site opens in the building tools during Looking up, and costs £20,000. Until you

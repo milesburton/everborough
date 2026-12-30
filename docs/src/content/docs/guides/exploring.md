@@ -22,12 +22,14 @@ bar means there is too much already.
 
 ## Goals
 
-The panel lists what to aim for next and what it pays: see [Goals](/reference/goals/).
+The panel lists what to aim for next and what it pays: see [Goals](../../reference/goals/).
 
 ## Building details
 
 Hover over a building to see who lives or works there, how desirable the area is, whether work, shops and help are close
 by, and what it is waiting for before it can grow. **Why here** gives the reason it was built.
+
+![A building card and the city report](../../../assets/report.webp)
 
 ## City report
 
@@ -45,7 +47,7 @@ loans off early. The automatic mayor sets the rate otherwise. You cannot go bank
 - **Weather:** start any kind of weather now. The seasons take over again when it ends.
 - **Disaster:** start one now. **Random** controls whether they happen by themselves.
 - **Always day:** stops night from falling. The calendar still moves on.
-- **Build:** opens the building tools: see [Building the city](/guides/building/).
+- **Build:** opens the building tools: see [Building the city](../../guides/building/).
 - **City menu:** switch between your saved cities.
 - **New city:** starts another one, either to build yourself or to watch. Your other cities are kept, up to five.
 
@@ -55,6 +57,6 @@ A red bar appears when something is burning, wrecked or under attack. **Show me*
 
 ## Seeds and saves
 
-Cities are saved in your browser as you go: see [Saves](/reference/saves/).
+Cities are saved in your browser as you go: see [Saves](../../reference/saves/).
 
 To visit a particular city, add its seed to the address, for example `?seed=42`. It is added to your saved cities.

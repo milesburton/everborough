@@ -11,7 +11,7 @@ description: What can go wrong, who responds, and how the city recovers.
 | Wildfire | Starts in the woods outside town, with the wind blowing towards the streets |
 | Earthquake | A fault opens under the city. Buildings near it collapse or catch fire |
 | Meteor strike | Seen eight days ahead. Flattens where it lands and starts fires around it |
-| Tornado and flood | Weather that also wrecks buildings: see [Weather](/reference/weather/) |
+| Tornado and flood | Weather that also wrecks buildings: see [Weather](../../reference/weather/) |
 
 Start one from the **Disaster** menu, or let them happen. Above 1,200 people, one strikes about every two years
 on average. Untick **Random** to stop that, along with accidental house fires. Lightning, tornadoes and
@@ -20,6 +20,8 @@ floods still come with the weather.
 Only one disaster from the first four rows runs at a time.
 
 ## Earthquake
+
+![A fault running through the city, with roads cut and buildings down](../../../assets/earthquake.webp)
 
 Each one has a magnitude from 5.6 to 7.8 and a fault line up to 60 tiles long. Damage is worst beside the fault and grows
 with the magnitude. In tests on four cities of 13,000 to 20,000 people, quakes of 6.0 to 7.8 cut 7 to 19 road tiles and cost 13 to 43
@@ -39,6 +41,8 @@ roads and plots as they are mended. In open country it fades over about 18 month
 Buildings sway, lights flicker and the view shakes. All of that is left out for anyone whose device asks for reduced motion.
 
 ## Wildfire
+
+![A wildfire in the hills under an orange sky, with helicopters dropping water](../../../assets/wildfire.webp)
 
 The woods are part of the simulation, in patches of three by three tiles.
 

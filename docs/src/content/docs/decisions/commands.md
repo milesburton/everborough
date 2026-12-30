@@ -21,6 +21,6 @@ directly, player tools would need a second set of rules later.
 
 - The player tools added later needed an interface and a few new commands, but no second set of rules.
 - A player and the mayor can work on the same city.
-- Copying the plots each day costs a little time: about 0.1 ms a day on the development laptop.
+- Copying the plots each day costs a little time: about 0.1 ms a day on a laptop.
 - `attempt` returns the new city and its cost, or the reason for refusing. The building preview uses it, so the preview
   and the result cannot disagree.

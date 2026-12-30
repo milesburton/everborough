@@ -25,7 +25,7 @@ commands ──> tick(state, world, commands) ──> next state
 `CityState` is plain JSON: the seed, day, funds, roads, lots, weather, disaster,
 emergency vehicles and recent news. The terrain and street
 plan are worked out from the seed, so they are not saved. A save is the state as text, plus
-what you were looking at: see [Saves](/reference/saves/).
+what you were looking at: see [Saves](../../reference/saves/).
 
 ## Needs and reasons
 
@@ -53,5 +53,5 @@ Traffic uses ordinary randomness, because it is decoration and does not affect t
 - Windows are found by their colour in the texture, which avoids editing any models.
 - If frames stay slow for a few seconds, the view lowers its resolution, then turns shadows off.
 
-On the development laptop (Radeon 780M graphics), a city of 18,000 people held 60 frames a second at 1280 by
+On a laptop with Radeon 780M graphics, a city of 18,000 people held 60 frames a second at 1280 by
 800. It has not been measured on a phone.

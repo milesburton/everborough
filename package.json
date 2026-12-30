@@ -2,6 +2,9 @@
   "name": "everborough",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "homepage": "https://milesburton.com/everborough/",
+  "repository": "github:milesburton/everborough",
   "description": "A procedurally generated 3D city that slowly evolves in the browser",
   "type": "module",
   "engines": {
@@ -10,6 +13,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "site": "npm run build && npm --prefix docs run build && cp -r docs/dist dist/docs && node tools/check-links.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",

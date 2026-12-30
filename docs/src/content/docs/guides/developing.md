@@ -16,7 +16,7 @@ npm run dev
 | `npm run coverage` | Unit tests with coverage limits |
 | `npm run test:e2e` | Loads the built app in a real browser |
 | `npm run build` | Production build in `dist/` |
-| `npm run assets -- <folder>` | Repacks the art: see [Adding art](/guides/art/) |
+| `npm run assets -- <folder>` | Repacks the art: see [Adding art](../../guides/art/) |
 
 The docs are a separate project in `docs/`. Run `npm install` and `npm run dev` there.
 

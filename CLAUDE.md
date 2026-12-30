@@ -10,5 +10,6 @@ title: the app reads it from `src/config.ts`.
 - `src/view/` only reads state. Look at screenshots after changing it.
 - CC0 art only, real models only. Record every source in `docs/.../reference/credits.md`.
 - Explanations go in `docs/`; code comments stay short.
-- Private until Miles says otherwise: no public repository and no GitHub Pages.
-- Meets the shared repo standards. Deviation: no licence file until the project goes public.
+- Public repo (MIT). Every push to `main` publishes the game and docs to GitHub Pages at milesburton.com/everborough/. Keep
+  private infrastructure (hosts, addresses, internal names) out of this repo.
+- Links in the docs are relative, because the site lives in a subfolder. `npm run site` checks them.

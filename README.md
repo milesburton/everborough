@@ -1,16 +1,21 @@
 # Everborough
 
-A procedurally generated 3D city that slowly evolves in your browser. A riverside village grows into a city
-with a skyline, through storms, fires, earthquakes and the odd meteor, with emergency crews to deal with them.
+**Play:** https://milesburton.com/everborough/ · **Docs:** https://milesburton.com/everborough/docs/
+
+![The city at dusk, with towers beside the river](docs/src/assets/preview.webp)
+
+Build a 3D city from a small town centre, or leave an automatic mayor to it and watch. Over about three hours a riverside village
+becomes a city, cleans up its act, builds a rocket and leaves. Then nature takes the valley back, until somebody new turns up.
+
+- Every city is generated from a seed, so each map and its history can be repeated
+- Roads, zoning, emergency services, taxes, loans and goals
+- Seasons and weather, wildfires, and earthquakes that tear up the streets
+- Districts with their own needs, and a reason for every building
+- No account, no server and no tracking. Cities are saved in your browser
 
 "Everborough" is a working title.
 
-## Status
-
-Build a city yourself from a small town centre, or watch an automatic mayor do it. Cities are saved in your browser.
-The [roadmap](docs/src/content/docs/reference/roadmap.md) lists what is next.
-
-## Quick start
+## Running it
 
 You need Node 24 or later.
 
@@ -19,22 +24,18 @@ npm install
 npm run dev
 ```
 
-Drag to move, scroll to zoom, right-drag to turn.
+| Command            | What it does                                       |
+| ------------------ | -------------------------------------------------- |
+| `npm run check`    | Lint, type-check and unit tests                    |
+| `npm run test:e2e` | Plays the built game in a real browser             |
+| `npm run site`     | Builds the game and its docs, and checks the links |
 
-## Documentation
+## Docs
 
-The full docs are an Astro site in `docs/`:
+The [docs](https://milesburton.com/everborough/docs/) cover how to play, how the simulation works, the design decisions and where
+the art comes from. Their source is the Starlight site in `docs/`.
 
-```sh
-cd docs
-npm install
-npm run dev
-```
+## Licence
 
-Start with [Architecture](docs/src/content/docs/reference/architecture.md) and
-[Developing](docs/src/content/docs/guides/developing.md).
-
-## Credits
-
-Models by [Kenney](https://kenney.nl) and others, all released under CC0. See
-[Credits and licences](docs/src/content/docs/reference/credits.md).
+The code is under the [MIT licence](LICENSE). The art is by [Kenney](https://kenney.nl) and others, and is released under CC0. See
+[credits](https://milesburton.com/everborough/docs/reference/credits/).

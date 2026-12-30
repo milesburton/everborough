@@ -6,6 +6,8 @@ description: Drawing roads, zoning land and placing emergency services.
 Choose **New city**, then **Build it yourself** for a town centre, £12,000 and nobody else in charge. In a city that
 runs itself, choose **Build** at the bottom of the screen to join in.
 
+![A new town centre with the building tools open](../../../assets/town.webp)
+
 ## Your first town
 
 1. Draw a road out from the town centre.
@@ -23,7 +25,7 @@ You mark out land and the city builds on it when there is demand, so nothing app
 | 1 | Look | Drag to move, click to inspect | |
 | 2 | Road | Drag. It turns one corner if needed | £10 a tile, £60 over water |
 | 3 to 6 | Homes, Shops, Industry, Park | Drag over land beside a road, or click for one plot | £25 a plot |
-| 7 to 0, and − | Fire, Police, Hospital, Army, Air base | Click beside a road. Some need a larger town: see [Goals](/reference/goals/) | £600 |
+| 7 to 0, and − | Fire, Police, Hospital, Army, Air base | Click beside a road. Some need a larger town: see [Goals](../../reference/goals/) | £600 |
 | = | Demolish | Drag over anything | £20 a building, £2 a road tile. Vacant plots are free |
 
 For a fire station, police station or hospital, the preview also shows how many more residents it would protect. **Report**

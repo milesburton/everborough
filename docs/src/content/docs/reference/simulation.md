@@ -64,7 +64,7 @@ After 900 days a building may be replaced by another of the same size, so an old
 ## Services
 
 The mayor builds a fire station, police station, hospital, army base and air base as the population grows: see
-[Disasters and emergency services](/reference/disasters/).
+[Disasters and emergency services](../../reference/disasters/).
 
 ## Roads
 

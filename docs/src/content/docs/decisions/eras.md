@@ -3,12 +3,13 @@ title: "Decision: eras, from village to wilderness and back"
 description: A long arc in which the city modernises, leaves Earth, and the land goes wild again.
 ---
 
-**Status:** accepted and built, 30 December 2026. See [the story](/reference/story/) for how it works.
+**Status:** accepted and built, 30 December 2026. See [the story](../../reference/story/) for how it works.
 
-**Miles:** "The game should evolve to the point the populus flies into space and the earth is returned to nature. The
-building types would evolve (demolished and upgraded) over time." Also: "there shouldn't be a time limit. The game
-should run." On tone: "It's meant to be a fun game, maybe a reflection on human society but we dont really want to get too
-far into sci-fi - this is not star trek". On length: "Three hours sounds good."
+## The idea
+
+A city should be able to grow until its people leave Earth, and nature takes the land back. Buildings are demolished and replaced
+along the way, and there is no time limit. The tone is fun, with perhaps a light reflection on how people live. It should not feel
+like science fiction.
 
 ## Why it helps
 
@@ -39,6 +40,6 @@ left out because they look too much like science fiction.
 
 ## Settled along the way
 
-- **Settlers can return.** Miles: "Yes". The valley keeps its trees, and the story starts again.
+- **Settlers can return.** The valley keeps its trees, and the story starts again.
 - **The alien saucer is out for now.** It was only meant as a bit of fun, and it does not fit the tone. The code is parked in
   `src/sim/disasters.ts`, ready to come back.

@@ -1,20 +1,22 @@
 ---
 title: Hosting
-description: Where the app can run, and why it is not public yet.
+description: How the game and its docs are published, and how to host a copy.
 ---
 
-`npm run build` writes a static site to `dist/`. It uses relative paths, so it works from any folder on any
-web server.
+The game is a static site with no server.
 
-**The project is private for now.** Continuous integration builds it but does not publish it. A GitHub
-Pages site can be public even when its repository is private, so Pages stays off until the project is ready.
+| What | Where |
+| --- | --- |
+| Game | https://milesburton.com/everborough/ |
+| Docs | https://milesburton.com/everborough/docs/ |
+| Source | https://github.com/milesburton/everborough |
 
-To look at a build on another device on your network:
+## Publishing
 
-```sh
-npm run build
-npx vite preview --host
-```
+Every push to `main` runs the checks, then publishes the game and these docs together on GitHub Pages. Nothing is published if a
+check fails. `npm run site` builds the same thing locally in `dist/`, and checks that every link between pages works.
+
+`npm run build` builds the game alone. It uses relative paths, so it works from any folder on any web server.
 
 ## On your own server
 
@@ -28,10 +30,3 @@ The server needs Node 22.18 or later, and the user needs `sudo`. The service lis
 proxy with HTTPS in front of it. `/health` answers `ok` for monitoring. The files are in `deploy/`.
 
 Each web address has its own saves, so cities from a local preview do not appear on the server.
-
-## Going public
-
-1. Choose a final name and a licence for the code.
-2. Make the repository public.
-3. Add a Pages deployment to the workflow.
-4. Publish the docs beside the app, and link them from its footer.
