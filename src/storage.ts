@@ -83,6 +83,12 @@ export const createSaves = (store: () => Store) => {
     return write(cityKey(state.seed), text) && write(INDEX_KEY, JSON.stringify(cities.slice(0, MAX_CITIES)));
   };
 
+  /** Deletes a city, so that its seed can start again. */
+  const forget = (seed: number): void => {
+    write(INDEX_KEY, JSON.stringify(list().filter((city) => city.seed !== seed)));
+    remove(cityKey(seed));
+  };
+
   /** Moves the single save used by the first version into the list. */
   const migrate = (): void => {
     const old = deserialise(read(SAVE_KEY));
@@ -92,5 +98,5 @@ export const createSaves = (store: () => Store) => {
     remove(SAVE_KEY);
   };
 
-  return { list, load, save, migrate };
+  return { list, load, save, forget, migrate };
 };

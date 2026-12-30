@@ -29,6 +29,7 @@ export default defineConfig({
           items: [
             { label: 'Architecture', slug: 'reference/architecture' },
             { label: 'Simulation rules', slug: 'reference/simulation' },
+            { label: 'Maps', slug: 'reference/maps' },
             { label: 'Life on the streets', slug: 'reference/streets' },
             { label: 'The story', slug: 'reference/story' },
             { label: 'Weather', slug: 'reference/weather' },

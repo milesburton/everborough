@@ -1,5 +1,7 @@
 import { GRID } from '../config.ts';
+import { isVaried } from './landscape.ts';
 import { hash, pick } from './random.ts';
+import { variedPlan } from './streetplan.ts';
 import { cellIndex, groundAt, type Terrain } from './terrain.ts';
 import type { LotSite } from './types.ts';
 
@@ -58,6 +60,7 @@ const createBlock = (
 };
 
 export const createPlan = (terrain: Terrain): Plan => {
+  if (isVaried(terrain.seed)) return variedPlan(terrain);
   const { seed } = terrain;
   const xs = lines((i) => pick([5, 7, 7, 9], hash(seed, 101, i)));
   const zs = lines((i) => pick([5, 5, 5, 7], hash(seed, 102, i)));

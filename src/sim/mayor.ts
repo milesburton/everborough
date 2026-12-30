@@ -3,6 +3,7 @@ import { roadCost } from './commands.ts';
 import { COST, capacity } from './economy.ts';
 import { isEnding, launchSite } from './eras.ts';
 import { budgetOf, cityScale, dailyBalance, LOANS, MAX_LOANS, TAX } from './finance.ts';
+import { isVaried } from './landscape.ts';
 import { cellsOf, cellsTaken } from './lots.ts';
 import {
   COVER,
@@ -18,7 +19,7 @@ import {
   surveyDistricts,
   WORK_REACH,
 } from './needs.ts';
-import type { Block, Plan } from './plan.ts';
+import type { Block, Bridge, Plan } from './plan.ts';
 import { hash } from './random.ts';
 import { CARE } from './streets.ts';
 import type { Terrain } from './terrain.ts';
@@ -262,9 +263,13 @@ export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): r
       !block.sites.some((site) => cellsOf(site).some((cell) => taken.has(cell) || roads.has(cell))) &&
       (roads.size === 0 || block.roads.some((cell) => roads.has(cell))),
   );
+  const built = plan.bridges.filter((bridge) => bridge.roads.every((cell) => roads.has(cell)));
+  // The first maps keep the habits their cities grew up with.
+  const idle = isVaried(state.seed) ? built.filter((bridge) => !isUsed(plan, roads, bridge)) : [];
   const crossing = plan.bridges.find(
     (bridge) =>
-      state.population > 350 + 1500 * bridgesBuilt(plan, roads) &&
+      state.population > 350 + 1500 * built.length &&
+      (reachable.length === 0 || idle.length === 0) &&
       roads.has(bridge.roads[0] as number) !== roads.has(bridge.roads.at(-1) as number),
   );
   const price = (cells: readonly number[]) =>
@@ -286,10 +291,23 @@ export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): r
     (block) => price(block.roads) + block.sites.length * COST.lot < state.funds,
   );
   const focus = focusFor(surveyDistricts(state), wanted);
-  const block = cheapest(affordable, (candidate) => score(state, candidate, wanted, focus));
+  // A new bridge has to lead somewhere, so the block at its far end comes first.
+  const beyond = affordable.filter((candidate) =>
+    idle.some(({ roads: span }) =>
+      [span[0], span.at(-1)].some((end) => candidate.roads.includes(end as number)),
+    ),
+  );
+  const block = cheapest(beyond.length > 0 ? beyond : affordable, (candidate) =>
+    score(state, candidate, wanted, focus),
+  );
   const overall = { residential: 'homes', commercial: 'shops', industrial: 'work' } as const;
   return block ? openBlock(state, block, wanted, focus?.why ?? { kind: overall[wanted] }) : [];
 };
 
-const bridgesBuilt = (plan: Plan, roads: ReadonlySet<number>): number =>
-  plan.bridges.filter((bridge) => bridge.roads.every((cell) => roads.has(cell))).length;
+/** Whether there are streets at both ends of a bridge yet. */
+const isUsed = (plan: Plan, roads: ReadonlySet<number>, { roads: span }: Bridge): boolean =>
+  [span[0], span.at(-1)].every((end) =>
+    plan.blocks.some(
+      (block) => block.roads.includes(end as number) && block.roads.every((cell) => roads.has(cell)),
+    ),
+  );

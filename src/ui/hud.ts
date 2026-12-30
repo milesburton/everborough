@@ -2,6 +2,7 @@ import { APP_NAME, GRID } from '../config.ts';
 import { DISASTER_NAMES, DISASTERS } from '../sim/disasters.ts';
 import { ERA_NAMES, eraHint, isWilderness } from '../sim/eras.ts';
 import { budgetOf, cityScale, dailyBalance, economyAt, LOANS, MAX_LOANS } from '../sim/finance.ts';
+import { TEST_SEED } from '../sim/landscape.ts';
 import { crimeScenes, homelessIn, jobless, STREET_WORDS, shutShops, streetLevel } from '../sim/streets.ts';
 import type { CityState, DisasterKind, WeatherKind } from '../sim/types.ts';
 import { monthOf, WEATHER_NAMES } from '../sim/weather.ts';
@@ -63,7 +64,7 @@ export interface HudActions {
   readonly setAlwaysDay: (on: boolean) => void;
   readonly startDisaster: (kind: DisasterKind) => void;
   readonly setDisasters: (on: boolean) => void;
-  readonly newCity: (start: Start) => void;
+  readonly newCity: (start: Start, testMap: boolean) => void;
   readonly setAutoMayor: (on: boolean) => void;
   readonly undo: () => void;
   readonly setTax: (rate: number) => void;
@@ -172,21 +173,23 @@ export const createHud = (actions: HudActions) => {
 
   const dialog = element<HTMLDialogElement>('start');
   let full = false;
+  const testMap = element('test-map') as HTMLInputElement;
   const askStart = (first: boolean): void => {
     element('start-cancel').hidden = first;
     element('start-kept').hidden = first;
     element('start-warning').hidden = first || !full;
+    testMap.checked = false;
     dialog.showModal();
   };
   element('new-city').addEventListener('click', () => askStart(false));
   element('start-cancel').addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', () => {
-    if (element('start-cancel').hidden) actions.newCity('watch');
+    if (element('start-cancel').hidden) actions.newCity('watch', false);
   });
   for (const start of ['build', 'watch'] as const)
     element(`start-${start}`).addEventListener('click', () => {
       dialog.close();
-      actions.newCity(start);
+      actions.newCity(start, testMap.checked);
     });
 
   const panel = element('build');
@@ -476,7 +479,8 @@ export const createHud = (actions: HudActions) => {
     full = saved.length >= limit;
     cities.replaceChildren(
       ...saved.map((city) => {
-        const label = `City ${city.seed} · ${city.population.toLocaleString('en-GB')}`;
+        const name = city.seed === TEST_SEED ? 'Test map' : `City ${city.seed}`;
+        const label = `${name} · ${city.population.toLocaleString('en-GB')}`;
         return new Option(label, String(city.seed), false, city.seed === current);
       }),
     );

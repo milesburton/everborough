@@ -8,8 +8,8 @@ realism.
 
 ## Land
 
-The map is 120 by 120 tiles, with hills round the edge and a river across it. Streets follow an irregular
-grid planned from the seed. The city opens the plan block by block, so it spreads outwards.
+The map is 120 by 120 tiles. Its water, hills and streets come from the seed: see [Maps](../../reference/maps/). The city opens
+the street plan block by block, so it spreads outwards.
 
 ## Demand
 

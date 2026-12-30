@@ -98,3 +98,26 @@ test('a player can draw a road and undo it, even before the first frame', async 
   await page.keyboard.press('Control+z');
   await expect.poll(size, { timeout: 30_000 }).toEqual(before);
 });
+
+test('new cities have maps of their own, unless the test map is wanted', async ({ page }) => {
+  await page.goto('/?seed=7&debug');
+  await ready(page);
+  const start = async (testMap: boolean) => {
+    await page.click('#new-city');
+    await expect(page.locator('#test-map')).not.toBeChecked();
+    if (testMap) await page.check('#test-map');
+    await Promise.all([page.waitForNavigation(), page.click('#start-build')]);
+    await ready(page);
+    return glance(page);
+  };
+  expect((await start(false)).seed).toBeGreaterThanOrEqual(1_000_000);
+  expect((await start(true)).seed).toBe(42);
+
+  // The test map starts afresh, even when there is already a city on it.
+  await page.evaluate(() => (window as unknown as Debug).city.skip(100));
+  const later = await glance(page);
+  const again = await start(true);
+  expect(again.seed).toBe(42);
+  expect(again.day).toBeLessThan(later.day);
+  await expect(page.locator('#cities option')).toHaveCount(3);
+});

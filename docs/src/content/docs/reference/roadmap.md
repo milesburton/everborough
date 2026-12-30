@@ -16,15 +16,17 @@ description: What is done and what could come next.
 9. The story, from village to wilderness and back
 10. Water bombers
 11. Good and bad years, and streets that decline when money runs out
+12. Varied maps and street plans, and a fixed test map
 
 ## Next
 
+- Power, water and refuse, with bills to pay for them
+- Extreme weather that strains them: deep cold, heatwaves, storms, floods and drought
 - Showing land value, demand and emergency cover on the map
 
 ## Later
 
-- Power and water
-- Curved roads and more varied street plans
+- Curved and angled roads
 - Sound
 - The alien saucer, if it can be made to fit
 - Simpler models for distant buildings, for phones

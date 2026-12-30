@@ -51,7 +51,7 @@ loans off early. Otherwise the automatic mayor does it. You cannot go bankrupt, 
 - **Always day:** stops night from falling. The calendar still moves on.
 - **Build:** opens the building tools: see [Building the city](../../guides/building/).
 - **City menu:** switch between your saved cities.
-- **New city:** starts another one, either to build yourself or to watch. Your other cities are kept, up to five.
+- **New city:** starts another one on [a map of its own](../../reference/maps/), either to build yourself or to watch. Your other cities are kept, up to five.
 
 ## Emergencies
 

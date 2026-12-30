@@ -286,7 +286,7 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
     const height = (() => {
       if (!flight || now.mode === 'back') return cruise;
       if (flight.stage === 'scoop') {
-        const along = runProgress(now.x, flight.run);
+        const along = runProgress(state.seed, now, flight.run);
         const down = Math.min(1, Math.max(0, along / RUN.descend));
         const up = Math.min(1, Math.max(0, (along - RUN.descend - RUN.skim) / RUN.climb));
         const low = (1 - (1 - down) ** 2) * (1 - up * up);

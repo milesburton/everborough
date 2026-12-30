@@ -258,7 +258,7 @@ export const reasonText = (seed: number, { kind, people: n, district }: Reason):
     case 'park':
       return 'Green space makes a neighbourhood more desirable';
     case 'bridge':
-      return 'Room to grow was running out on this side of the river';
+      return 'Room to grow was running out on this side of the water';
     case 'launch':
       return 'People have started to wonder what else is out there';
     case 'player':

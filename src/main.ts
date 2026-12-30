@@ -4,6 +4,7 @@ import { advance, createCity, createTown, createWorld, tick } from './sim/city.t
 import { applyCommand } from './sim/commands.ts';
 import { isEnding } from './sim/eras.ts';
 import { openGoals } from './sim/goals.ts';
+import { newSeed, TEST_SEED } from './sim/landscape.ts';
 import { needsOf, needText, surveyDistricts } from './sim/needs.ts';
 import type { CityState, Command } from './sim/types.ts';
 import { createSaves, MAX_CITIES } from './storage.ts';
@@ -22,9 +23,7 @@ saves.migrate();
 
 const parameters = new URLSearchParams(location.search);
 const wantedSeed = Number.parseInt(parameters.get('seed') ?? '', 10);
-const seed = Number.isFinite(wantedSeed)
-  ? wantedSeed
-  : (saves.list()[0]?.seed ?? Math.floor(Math.random() * 1e6));
+const seed = Number.isFinite(wantedSeed) ? wantedSeed : (saves.list()[0]?.seed ?? newSeed(Math.random()));
 const saved = saves.load(seed);
 const world = createWorld(seed);
 
@@ -66,6 +65,8 @@ const setSpeed = (value: number): void => {
 const open = (next: number, start?: Start): void => {
   save();
   leaving = true;
+  // The test map always starts afresh. Any other new city has a seed of its own.
+  if (start && next === TEST_SEED) saves.forget(next);
   parameters.set('seed', String(next));
   parameters.delete('start');
   if (start) parameters.set('start', start);
@@ -81,11 +82,11 @@ const hud = createHud({
   },
   startDisaster: (kind) => send({ type: 'startDisaster', kind }),
   setDisasters: (enabled) => send({ type: 'setDisasters', enabled }),
-  newCity: (start) => {
-    if (firstVisit && start === 'watch' && !chosen) {
+  newCity: (start, testMap) => {
+    if (firstVisit && start === 'watch' && !chosen && !testMap) {
       chosen = true;
       save();
-    } else open(Math.floor(Math.random() * 1e6), start);
+    } else open(testMap ? TEST_SEED : newSeed(Math.random()), start);
   },
   setAutoMayor: (enabled) => send({ type: 'setAutoMayor', enabled }),
   undo: () => builder?.undo(),

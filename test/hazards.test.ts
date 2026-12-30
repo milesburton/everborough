@@ -7,7 +7,7 @@ import { faultForce, shaking } from '../src/sim/disasters.ts';
 import { hasTree, neighbours, patchAt, patchCentre, REGROWTH, woodland } from '../src/sim/forest.ts';
 import { GOALS, goalsReached, isMet, isUnlocked, openGoals } from '../src/sim/goals.ts';
 import { deserialise, serialise } from '../src/sim/save.ts';
-import { riverCentre, riverDistance } from '../src/sim/terrain.ts';
+import { fairway, riverDistance } from '../src/sim/terrain.ts';
 import type { CityState, DisasterKind, Service } from '../src/sim/types.ts';
 import { isDry } from '../src/sim/wildfire.ts';
 import { alertFor } from '../src/ui/hud.ts';
@@ -122,7 +122,7 @@ describe('water bombers', () => {
       const { start, way } = chooseRun(city, { x: -16, z: 60 }, { x: fire, z: 10 });
       for (let i = RUN.descend; i <= RUN.descend + RUN.skim; i += 0.5) {
         const x = start + way * i;
-        const cell = Math.floor(riverCentre(SEED, x)) * GRID + Math.floor(x);
+        const cell = Math.floor(fairway(SEED, x).z) * GRID + Math.floor(x);
         if (x >= 0 && x < GRID) expect(roads.has(cell)).toBe(false);
       }
     }

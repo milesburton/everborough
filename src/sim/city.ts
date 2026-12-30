@@ -116,14 +116,14 @@ const MILESTONES = [
 const WEATHER_NEWS = {
   storm: 'Thunderstorms are moving in.',
   tornado: 'Tornado warning! Take shelter.',
-  flood: 'The river is rising. Flood warning in force.',
+  flood: 'The water is rising. Flood warning in force.',
   snow: 'Snow is falling across the borough.',
   fog: 'Thick fog has settled over the streets.',
 } as const;
 
 const CAUSE_NEWS = {
   tornado: 'The tornado is tearing through buildings.',
-  flood: 'Flood water has wrecked a riverside building.',
+  flood: 'Flood water has wrecked a waterside building.',
   earthquake: 'Buildings are collapsing in the earthquake.',
   meteor: 'The meteor has landed. Emergency crews are on their way.',
   saucer: 'The saucer has destroyed a building.',
