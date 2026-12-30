@@ -17,6 +17,10 @@ export interface Atmosphere {
   readonly uCloud: IUniform<number>;
   readonly uWet: IUniform<number>;
   readonly uRiver: IUniform<number>;
+  /** Ice on the river, 0 to 1. */
+  readonly uIce: IUniform<number>;
+  /** Grass and leaves scorched by heat or drought, 0 to 1. */
+  readonly uDry: IUniform<number>;
   readonly uCentre: IUniform<Vector3>;
   /** Street lighting, from 1 down to 0 as a town empties. */
   readonly uPower: IUniform<number>;
@@ -46,6 +50,8 @@ export const createAtmosphere = (): Atmosphere => ({
   uCloud: { value: 0 },
   uWet: { value: 0 },
   uRiver: { value: 0 },
+  uIce: { value: 0 },
+  uDry: { value: 0 },
   uCentre: { value: new Vector3() },
   uPower: { value: 1 },
   uShake: { value: 0 },
@@ -103,7 +109,7 @@ ${skins.length > 0 ? 'attribute float skin; varying float vSkin;' : ''}`,
         '#include <common>',
         `#include <common>
         varying vec3 vSpot; varying vec3 vFace;
-        uniform float uTime, uNight, uSnow, uCloud, uWet, uShake;
+        uniform float uTime, uNight, uSnow, uCloud, uWet, uShake, uDry;
         ${scorch ? 'uniform sampler2D uBurn;' : ''}
         ${skins.length > 0 ? 'varying float vSkin;' : ''}
         ${skins.map((_, i) => `uniform sampler2D skin${i};`).join(' ')}
@@ -134,6 +140,9 @@ ${skins.length > 0 ? 'attribute float skin; varying float vSkin;' : ''}`,
         glow = glass * step(uShake * 1.3 * h21(room.xy + floor(uTime * 7.)), lit * .8) * step(.5, lit) * (.45 + .55 * fract(lit * 9.));`
             : ''
         }
+        // Anything greener than it is red or blue turns to straw.
+        float leaf = smoothstep(.04, .2, diffuseColor.g - max(diffuseColor.b, diffuseColor.r * .72));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .47, .2) * (.55 + diffuseColor.g), leaf * uDry * (.55 + .45 * n21(vSpot.xz * .35)));
         diffuseColor.rgb *= 1. - uCloud * .38 * smoothstep(.42, .68, n21(vSpot.xz * .055 + uTime * vec2(.06, .02)));
         diffuseColor.rgb *= 1. - uWet * .22;
         ${

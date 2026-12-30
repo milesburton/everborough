@@ -39,7 +39,7 @@ const buildingTint = (lot: Lot, part: Part, paint: number): number => {
   if (lot.status === 'ruined') return 0x6b625a;
   // Shutters down and lights out.
   if (lot.shut && part.structure) return 0xbdb6ae;
-  if (lot.dark && part.structure) return 0xa4a5b4;
+  if ((lot.dark || lot.outage) && part.structure) return 0xa4a5b4;
   if (lot.status === 'burning') return charred(lot.damage ?? 0);
   if (lot.status === 'abandoned')
     return shade

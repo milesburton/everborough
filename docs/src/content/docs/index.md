@@ -21,6 +21,7 @@ server: everything runs in your browser and is saved there.
 - Generated river, hills, woods, streets, bridges and districts
 - Homes, shops, offices, towers, industry and parks that are built, upgraded and replaced
 - Clear skies, cloud, fog, rain, thunderstorms, snow, tornadoes and floods, with damage and rebuilding
+- Deep freezes, heatwaves and droughts that can bring down the power grid
 - A story in seven eras, from village to wilderness and back again: see [The story](./reference/story/)
 - Goals with rewards, and services that open up as the town grows
 - Wildfires, earthquakes and meteors, met by fire, police, ambulance, army and air force crews

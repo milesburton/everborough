@@ -61,7 +61,9 @@ export interface Budget {
 export const budgetOf = (state: CityState): Budget => {
   const { population, jobs, roads, lots, taxRate, loans, care, broken } = state;
   // Nobody trades in the dark.
-  const lit = Math.max(0, population + jobs.commercial + jobs.industrial - peopleInTheDark(state) * 0.6);
+  const open = [1, 0.97, 0.4][state.rationing] ?? 1;
+  const work = (jobs.commercial + jobs.industrial) * open;
+  const lit = Math.max(0, population + work - peopleInTheDark(state) * 0.6);
   const tax = lit * 0.002 * collected(taxRate) * economyAt(state);
   const { bills, running, bought } = utilityMoney(state);
   const scale = cityScale(population);

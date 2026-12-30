@@ -83,15 +83,20 @@ const createWater = (seed: number, atmosphere: Atmosphere): Mesh => {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform float uTime, uRiver; varying float vBank; varying vec3 vSpot;\n${NOISE}`,
+        `#include <common>\nuniform float uTime, uRiver, uIce; varying float vBank; varying vec3 vSpot;\n${NOISE}`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         if (vBank > max(1.6, uRiver * 5. - 1. + n21(vSpot.xz * .9) - .5)) discard;
         float ripple = n21(vSpot.xz * vec2(2.2, 5.) + uTime * vec2(.8, .1)) * .6 + n21(vSpot.xz * vec2(5., 11.) + uTime * vec2(1.4, -.3)) * .6;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .15, .08), uRiver * .8) + smoothstep(.72, 1.05, ripple) * .11 * (1. - uRiver * .75);
-        diffuseColor.rgb += smoothstep(-1.4, .3, vBank) * .14;`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .15, .08), max(0., uRiver) * .8) + smoothstep(.72, 1.05, ripple) * .11 * (1. - max(0., uRiver) * .75) * (1. - uIce);
+        diffuseColor.rgb += smoothstep(-1.4, .3, vBank) * .14;
+        // Ice spreads from the banks, with cracks and drifted snow on top.
+        float sheet = smoothstep(-.12, .12, uIce * 7. - 1.2 + vBank + (n21(vSpot.xz * .8) - .5) * 1.6);
+        float crack = smoothstep(.035, .0, abs(n21(vSpot.xz * .7) - .5)) * .5;
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.66, .8, .88), vec3(.93, .96, 1.), smoothstep(.35, .7, n21(vSpot.xz * .45))) - crack * vec3(.3, .2, .12), sheet);
+        diffuseColor.a = mix(diffuseColor.a, 1., sheet);`,
       )
       .replace(
         '#include <normal_fragment_maps>',

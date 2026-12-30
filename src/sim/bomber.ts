@@ -169,12 +169,21 @@ export const flyBomber = (state: CityState, unit: Unit, taken: ReadonlySet<numbe
 };
 
 /** The region sends two planes to a wildfire, and a third if the city has an air base to run it from. */
-export const bombersWanted = ({ blazes, lots }: Pick<CityState, 'blazes' | 'lots'>): number =>
+/** With the river very low, only one plane at a time can fill up safely. */
+const TOO_LOW = -0.55;
+
+export const bombersWanted = ({
+  blazes,
+  lots,
+  weather,
+}: Pick<CityState, 'blazes' | 'lots' | 'weather'>): number =>
   blazes.length < WORTH_CALLING
     ? 0
-    : lots.some((lot) => lot.service === 'airbase' && lot.status === 'active')
-      ? 3
-      : 2;
+    : weather.river < TOO_LOW
+      ? 1
+      : lots.some((lot) => lot.service === 'airbase' && lot.status === 'active')
+        ? 3
+        : 2;
 
 /** Calls in the planes that are still missing. */
 export const callBombers = (state: CityState, units: readonly Unit[]): readonly Unit[] => {

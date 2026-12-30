@@ -39,6 +39,8 @@ can buy in up to a fifth of what it needs, at about twice the usual price. Anyth
 All three slow growth and add to [neglect](../../reference/streets/). When power is cut, districts far from a substation go first and those
 with a hospital go last. Emergency services and plants have their own generators and never go dark.
 
+A long, deep shortage can bring down the [whole grid](../../reference/extremes/).
+
 ## Money
 
 Residents and businesses pay bills, which more than cover the cost of supplying them from a well-used plant. Every plant also has staff to pay, so building far
@@ -51,7 +53,7 @@ buy in. Water works go by the river, power stations and refuse centres away from
 [cleaner air](../../reference/story/), it adds wind and solar farms when there is £12,000 to spare, and existing power stations
 are made clean.
 
-In eight test games run by the mayor from start to finish, power was short on no more than 0.2% of days.
+The plan is for ordinary weather. [Extreme weather](../../reference/extremes/) can still leave the city short.
 
 ## Cities saved before this existed
 
@@ -60,6 +62,7 @@ itself. If you run the city, start with power, because after two years the cuts 
 
 ## In the code
 
-- `src/sim/utilities.ts`: supply, need, prices and power cuts
+- `src/sim/utilities.ts`: supply, need and prices
+- `src/sim/grid.ts`: power cuts
 - `src/sim/mayor.ts`: planning new plants
 - `src/view/catalog.ts`: what each plant looks like

@@ -454,7 +454,7 @@ export const createResponse = (models: Models, terrain: Terrain, atmosphere: Atm
         y: HUB.y * scale,
         z: at.z - Math.sin(turn) * HUB.x * scale,
         turn,
-        spin: still || steady ? farm.id : time * 1.8 + farm.id,
+        spin: still || steady || farm.outage ? farm.id : time * 1.8 + farm.id,
         scale,
       });
     }

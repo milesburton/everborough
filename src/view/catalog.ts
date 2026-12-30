@@ -231,6 +231,14 @@ const RUBBLE: readonly Part[] = [
   part('roads/construction-barrier', 0.45, 0.9, 1.4),
 ];
 
+/** Engineers at a plant that has stopped working. */
+const REPAIRS: readonly Part[] = [
+  part('cars/van', -0.35, 0.93, 0.14, Math.PI / 2),
+  part('roads/construction-barrier', 0.2, 0.92, 1.4),
+  part('roads/construction-barrier', 0.62, 0.92, 1.4),
+  part('roads/construction-cone', 0.88, 0.78, 1.3),
+];
+
 /** Clean homes and shops have panels in the yard. */
 const PANELS: Part = part('response/solar', 0.42, -0.78, 0.5);
 
@@ -257,6 +265,7 @@ export const partsFor = (models: Models, lot: Lot): readonly Part[] => {
       return [...building(models, lot), ...saplings(lot)];
     case 'burning':
     case 'active':
+      if (lot.outage) return [...building(models, lot), ...REPAIRS];
       return lot.green && lot.zone !== 'industrial' && lot.level < 4
         ? [...building(models, lot), PANELS]
         : building(models, lot);

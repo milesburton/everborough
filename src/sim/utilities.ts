@@ -1,9 +1,9 @@
 import { capacity } from './economy.ts';
 import { isEnding } from './eras.ts';
-import { districtOf } from './needs.ts';
 import { clamp, hash } from './random.ts';
 import { riverDistance } from './terrain.ts';
 import type { CityState, Lot, Service, Zone } from './types.ts';
+import { coldness, dryness, heatOf } from './weather.ts';
 
 export type Utility = 'power' | 'water' | 'refuse';
 export const UTILITIES: readonly Utility[] = ['power', 'water', 'refuse'];
@@ -62,25 +62,74 @@ const SKY: Readonly<Partial<Record<CityState['weather']['kind'], number>>> = {
   fog: 0.55,
   snow: 0.5,
   storm: 0.6,
+  freeze: 0.75,
+  heatwave: 1,
+  drought: 1,
 };
 /** How well panels and turbines are doing today: less in winter and under cloud. */
 export const cleanOutput = ({ day, weather }: Pick<CityState, 'day' | 'weather'>): number =>
   clamp((SKY[weather.kind] ?? 0.8) * (0.85 - 0.2 * Math.cos((day / 360) * Math.PI * 2)) + 0.05, 0.2, 1);
 
+type Site = Pick<Lot, 'x' | 'z' | 'service'>;
+export const usesBorehole = (seed: number, lot: Site): boolean =>
+  riverDistance(seed, lot.x + 1, lot.z + 1) > WATERSIDE;
+
+/** What a plant on this plot supplies in ordinary weather. */
+export const ratedOutput = (seed: number, lot: Site): number =>
+  (lot.service ? (OUTPUT[lot.service] ?? 0) : 0) *
+  (lot.service === 'water' && usesBorehole(seed, lot) ? BOREHOLE : 1);
+
+/** The share of its usual output that weather leaves a plant with. */
+const weathered = (
+  state: Pick<CityState, 'seed' | 'day' | 'weather'>,
+  lot: Site,
+  isProofed: boolean,
+): number => {
+  const [cold, heat, dry] = [coldness(state), heatOf(state), dryness(state)];
+  switch (lot.service) {
+    case 'power':
+      // Frozen fuel lines in a freeze, and too little river water for cooling in a drought.
+      return (1 - (isProofed ? 0.05 : 0.3) * cold) * (1 - 0.1 * heat) * (1 - 0.2 * dry);
+    case 'solar':
+      return cleanOutput(state) * (1 - (isProofed ? 0.15 : 0.6) * cold);
+    case 'water':
+      return (1 - (isProofed ? 0 : 0.15) * cold) * (1 - (usesBorehole(state.seed, lot) ? 0.05 : 0.55) * dry);
+    default:
+      return 1;
+  }
+};
+
 /** What a plant on this plot supplies today, or would once it is built. */
 export const outputOf = (
   state: Pick<CityState, 'seed' | 'day' | 'weather'>,
-  lot: Pick<Lot, 'x' | 'z' | 'service'>,
-): number => {
-  const most = lot.service ? (OUTPUT[lot.service] ?? 0) : 0;
-  if (lot.service === 'solar') return most * cleanOutput(state);
-  if (lot.service === 'water')
-    return riverDistance(state.seed, lot.x + 1, lot.z + 1) <= WATERSIDE ? most : most * BOREHOLE;
-  return most;
-};
+  lot: Site & Pick<Lot, 'outage' | 'proofed'>,
+): number => (lot.outage ? 0 : ratedOutput(state.seed, lot) * weathered(state, lot, Boolean(lot.proofed)));
 
+/** What a building uses in ordinary weather. */
 export const useOf = (lot: Lot, utility: Utility): number =>
   capacity(lot) * (USE[utility][lot.zone] ?? 0) * (utility === 'power' && lot.green ? GREEN_POWER : 1);
+
+/** Heaters, burst pipes, fans and lawn sprinklers. */
+const weatherUse = (climate: Pick<CityState, 'day' | 'weather'>, utility: Utility): number => {
+  const [cold, heat] = [coldness(climate), heatOf(climate)];
+  if (utility === 'power') return 1 + 0.6 * cold + 0.4 * heat;
+  return utility === 'water' ? 1 + 0.4 * cold + 0.35 * heat : 1;
+};
+/** What rationing leaves in use. Closed workplaces still need a little. */
+const saving = (rationing: CityState['rationing'], lot: Lot, utility: Utility): number => {
+  if (rationing === 0 || utility === 'refuse') return 1;
+  return rationing === 2 && lot.zone !== 'residential' ? 0.25 : 0.9;
+};
+/** What a building needs today. */
+export const needOf = (
+  state: Pick<CityState, 'day' | 'weather' | 'rationing'>,
+  lot: Lot,
+  utility: Utility,
+): number => useOf(lot, utility) * weatherUse(state, utility) * saving(state.rationing, lot, utility);
+
+/** What the city uses on an ordinary day, which is what plants are planned for. */
+export const usualNeed = ({ lots }: Pick<CityState, 'lots'>, utility: Utility): number =>
+  lots.reduce((sum, lot) => sum + useOf(lot, utility), 0);
 
 export interface Supply {
   readonly need: number;
@@ -111,18 +160,23 @@ const DEPENDABLE = 0.4;
 /** What plants can be relied on for all year, counting those still being built. */
 export const plannedSupply = (state: CityState, utility: Utility): number =>
   plantsFor(state.lots, utility, true).reduce(
-    (sum, lot) => sum + (lot.service === 'solar' ? (OUTPUT.solar ?? 0) * DEPENDABLE : outputOf(state, lot)),
+    (sum, lot) =>
+      sum + (lot.service === 'solar' ? (OUTPUT.solar ?? 0) * DEPENDABLE : ratedOutput(state.seed, lot)),
     0,
   );
 
 export const onGrace = ({ day, grace }: Pick<CityState, 'day' | 'grace'>): boolean => day < grace;
 
+/** In a freeze or a heatwave the neighbours need their power too. */
+const spareNextDoor = (state: CityState): number => 1 - 0.8 * coldness(state) - 0.4 * heatOf(state);
+
 const measure = (state: CityState, utility: Utility): Supply => {
-  const need = state.lots.reduce((sum, lot) => sum + useOf(lot, utility), 0);
+  const need = state.lots.reduce((sum, lot) => sum + needOf(state, lot, utility), 0);
   const own = ownSupply(state, utility);
   const region = Math.min(REGION[utility], need);
   const gap = Math.max(0, need - region - own);
-  const bought = onGrace(state) || isEnding(state) ? gap : Math.min(gap, need * BUY_IN);
+  const bought =
+    onGrace(state) || isEnding(state) ? gap : Math.min(gap, need * BUY_IN * spareNextDoor(state));
   return { need, own, region, bought, short: need > 0 ? (gap - bought) / need : 0 };
 };
 
@@ -158,81 +212,57 @@ export const utilityMoney = (
         bills: sum.bills + need * (1 - short) * price.bill,
         running: sum.running + made * price.run + region * price.region,
         // The region goes easy on a city that is still finding its feet.
-        bought: sum.bought + bought * (onGrace(state) ? price.bill * 1.1 : price.buy),
+        bought:
+          sum.bought + bought * (onGrace(state) ? price.bill * 1.1 : price.buy * (1 + 3 * coldness(state))),
       };
     },
     { bills: 0, running: staff, bought: 0 },
   );
 };
 
-/** Days before a rolling power cut moves on to other districts. */
-const TURN = 4;
-
-/**
- * Districts without power today. When there is too little to go round, they are switched off in turn.
- * Those far from a substation go first, and those with a hospital last.
- */
-export const districtsOff = (state: CityState): ReadonlySet<number> => {
-  const { need, short } = suppliesOf(state).power;
-  if (short <= 0) return new Set();
-  const districts = Map.groupBy(
-    state.lots.filter((lot) => useOf(lot, 'power') > 0),
-    districtOf,
-  );
-  const stations = state.lots.filter((lot) => lot.service === 'substation' && lot.status === 'active');
-  const hospitals = new Set(
-    state.lots.filter((lot) => lot.service === 'hospital' && lot.status === 'active').map(districtOf),
-  );
-  const turn = Math.floor(state.day / TURN);
-  const queue = [...districts]
-    .map(([id, lots]) => {
-      const [first] = lots;
-      const isServed =
-        first !== undefined && stations.some((s) => Math.hypot(s.x - first.x, s.z - first.z) <= 24);
-      const rank = (hospitals.has(id) ? 2 : isServed ? 1 : 0) + hash(state.seed, turn, id, 971);
-      return { id, rank, use: lots.reduce((sum, lot) => sum + useOf(lot, 'power'), 0) };
-    })
-    .toSorted((a, b) => a.rank - b.rank);
-  return queue.reduce<{ readonly off: ReadonlySet<number>; readonly left: number }>(
-    ({ off, left }, { id, use }) =>
-      left <= 0 ? { off, left } : { off: new Set([...off, id]), left: left - use },
-    { off: new Set(), left: need * short },
-  ).off;
-};
-
-/** Switches buildings off or on again. Emergency services and plants run on generators. */
-export const switchPower = (state: CityState): readonly Lot[] => {
-  const off = districtsOff(state);
-  if (off.size === 0 && !state.lots.some((lot) => lot.dark)) return state.lots;
-  return state.lots.map((lot) => {
-    const dark = off.has(districtOf(lot)) && useOf(lot, 'power') > 0;
-    if (dark === Boolean(lot.dark)) return lot;
-    if (dark) return { ...lot, dark: true };
-    const { dark: _, ...lit } = lot;
-    return lit;
-  });
-};
-
 /** Residents and workers whose building has no power. */
 export const peopleInTheDark = ({ lots }: Pick<CityState, 'lots'>): number =>
   lots.reduce((sum, lot) => (lot.dark ? sum + capacity(lot) : sum), 0);
 
+/** Homes with no heating in a deep freeze, because the power is off or the boiler has given up. */
+export const isFreezing = (state: Pick<CityState, 'seed' | 'day' | 'weather'>, lot: Lot): boolean => {
+  const cold = coldness(state);
+  if (cold < 0.15 || lot.zone !== 'residential' || lot.status !== 'active' || lot.shut) return false;
+  return Boolean(lot.dark) || hash(state.seed, state.weather.since, lot.id, 984) < cold * 0.09;
+};
+export const peopleInTheCold = (state: Pick<CityState, 'seed' | 'day' | 'weather' | 'lots'>): number =>
+  state.lots.reduce((sum, lot) => (isFreezing(state, lot) ? sum + capacity(lot) : sum), 0);
+
 /** How much shortages add to neglect: bins overflow, and dark or dry districts empty out. */
 export const hardship = (state: CityState): number => {
   const { power, water, refuse } = suppliesOf(state);
-  return refuse.short * 0.6 + power.short * 0.5 + water.short * 0.35;
+  const everyone = state.population + state.jobs.commercial + state.jobs.industrial;
+  const dark = peopleInTheDark(state) / Math.max(1, everyone);
+  const cold = peopleInTheCold(state) / Math.max(1, state.population);
+  return (
+    refuse.short * 0.6 +
+    Math.max(power.short, dark) * 0.5 +
+    water.short * 0.35 +
+    cold * 0.4 +
+    (state.rationing === 2 ? 0.06 : 0)
+  );
 };
 
 /** News when a utility runs short, or recovers. */
 export const utilityNews = (before: CityState, after: CityState): readonly string[] => {
   if (isEnding(after)) return [];
   const [was, is] = [suppliesOf(before), suppliesOf(after)];
-  const [wasDark, isDark] = [before, after].map(({ lots }) => lots.some((lot) => lot.dark));
+  const [wasDark, isDark] = [before, after].map(
+    (state) =>
+      state.blackout === undefined && suppliesOf(state).power.short > 0 && state.lots.some((lot) => lot.dark),
+  );
   const started = (utility: Utility) => was[utility].short === 0 && is[utility].short > 0;
   const ended = (utility: Utility) => was[utility].short > 0 && is[utility].short === 0;
   return [
     ...(isDark && !wasDark ? ['There is not enough power. Districts are being switched off in turn.'] : []),
-    ...(wasDark && !isDark ? ['The lights are back on across the city.'] : []),
+    ...(wasDark && !isDark && after.blackout === undefined
+      ? ['The lights are back on across the city.']
+      : []),
     ...(started('water') ? ['The water works cannot keep up. Taps are running slowly.'] : []),
     ...(ended('water') ? ['Water pressure is back to normal.'] : []),
     ...(started('refuse') ? ['Bins are going uncollected. The refuse centres are full.'] : []),

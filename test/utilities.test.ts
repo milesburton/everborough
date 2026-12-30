@@ -3,6 +3,7 @@ import { advance, createCity, createWorld, tick, type World } from '../src/sim/c
 import { applyCommand } from '../src/sim/commands.ts';
 import { capacity } from '../src/sim/economy.ts';
 import { budgetOf } from '../src/sim/finance.ts';
+import { districtsOff } from '../src/sim/grid.ts';
 import { districtOf } from '../src/sim/needs.ts';
 import { deserialise, serialise } from '../src/sim/save.ts';
 import { emptyHomes } from '../src/sim/streets.ts';
@@ -10,7 +11,6 @@ import { riverDistance } from '../src/sim/terrain.ts';
 import type { CityState, Lot, Service } from '../src/sim/types.ts';
 import {
   cleanOutput,
-  districtsOff,
   GRACE_DAYS,
   hardship,
   isPlant,

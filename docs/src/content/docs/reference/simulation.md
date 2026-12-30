@@ -36,16 +36,17 @@ little.
 
 ## The automatic mayor
 
-Every 12 days the mayor makes at most one decision, in this order:
+Every 12 days the mayor makes at most one decision. [Rationing](../../reference/extremes/) and the budget come first, then:
 
 1. **Power, water and refuse.** If the city will soon need more than its plants and the region supply, it builds another
    [plant](../../reference/utilities/).
-2. **Cover.** If a service is missing or enough people are out of reach, it builds a station where that helps
+2. **Weatherproofing,** once the city has been through a deep freeze.
+3. **Cover.** If a service is missing or enough people are out of reach, it builds a station where that helps
    most people. If it cannot afford one, it saves up.
-3. **An army or air base,** once the city is large enough and has money to spare.
-4. **A bridge,** as the city grows.
-5. **A new block,** for whatever the whole city is shortest of, placed near the district that needs it most.
-6. **Redevelopment,** when no land is left. Every 60 days, up to three small homes near a district badly short of work or
+4. **An army or air base,** once the city is large enough and has money to spare.
+5. **A bridge,** as the city grows.
+6. **A new block,** for whatever the whole city is shortest of, placed near the district that needs it most.
+7. **Redevelopment,** when no land is left. Every 60 days, up to three small homes near a district badly short of work or
    shops make way for shops and offices.
 
 Each decision is announced with its reason and place, and every plot remembers why it was chosen.
@@ -76,7 +77,7 @@ A plot needs a road in front of it to be built on or upgraded. If its road is de
 
 ## Money
 
-Cities are meant to struggle. In eight test games, income fell short on 31% to 40% of days.
+Cities are meant to struggle. In eight test games, income fell short on 29% to 40% of days.
 
 | Each day | Amount |
 | --- | --- |

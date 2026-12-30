@@ -3,7 +3,16 @@ import { FAULT_REACH, isSplit } from './fault.ts';
 import { PATCH, patchAt } from './forest.ts';
 import { clamp, hash } from './random.ts';
 import type { Cause, CityState, Disaster, DisasterKind, Lot } from './types.ts';
-import { blazeCentre, dampness, embersNear, isDry, stepWildfire, wildfireStart } from './wildfire.ts';
+import { isFreezing } from './utilities.ts';
+import {
+  blazeCentre,
+  dampness,
+  embersNear,
+  isDry,
+  isParched,
+  stepWildfire,
+  wildfireStart,
+} from './wildfire.ts';
 
 export const DISASTER_NAMES: Readonly<Record<DisasterKind, string>> = {
   fire: 'Major fire',
@@ -138,7 +147,11 @@ const jetsOver = (state: CityState): number =>
 export const stepDisaster = (state: CityState): CityState => {
   const { disaster, seed, day } = state;
   if (!disaster) {
-    if (!state.disasters || state.population < MIN_POPULATION || hash(seed, day, 804) > DAILY_CHANCE)
+    if (
+      !state.disasters ||
+      state.population < MIN_POPULATION ||
+      hash(seed, day, 804) > DAILY_CHANCE * (isParched(state) ? 1.8 : 1)
+    )
       return state;
     const kinds: readonly DisasterKind[] = isDry(day)
       ? ['wildfire', 'wildfire', 'fire', 'earthquake', 'meteor']
@@ -210,7 +223,9 @@ export const catchesFire = (state: CityState, lot: Lot, burning: readonly Lot[])
     .filter((other) => distance(lot, other.x + 1, other.z + 1) <= 3.1)
     .reduce((sum, other) => sum + (other.heat ?? 0), 0);
   const accident = state.population > 400 && state.disasters ? ACCIDENT * (1 + 3 * state.neglect) : 0;
-  const risk = nearby * 0.0075 * dampness(state) + accident * (lot.zone === 'service' ? 0 : 1);
+  // Candles and camping stoves, when the heating is off.
+  const makeshift = accident > 0 && lot.dark && isFreezing(state, lot) ? 5 : 1;
+  const risk = nearby * 0.0075 * dampness(state) + accident * makeshift * (lot.zone === 'service' ? 0 : 1);
   return risk > 0 && hash(state.seed, state.day, lot.id, 807) < risk;
 };
 

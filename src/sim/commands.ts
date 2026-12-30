@@ -3,6 +3,7 @@ import { COST, serviceCost } from './economy.ts';
 import { isEnding, isWilderness } from './eras.ts';
 import { createLoan, LOANS, MAX_LOANS, TAX } from './finance.ts';
 import { isUnlocked, lockedText } from './goals.ts';
+import { PROOFING, unprotected } from './grid.ts';
 import { cellsOf, cellsTaken, hasRoad, isFree } from './lots.ts';
 import { clamp, hash } from './random.ts';
 import { CARE } from './streets.ts';
@@ -200,6 +201,16 @@ const takeLoan = (state: CityState, amount: number): Outcome => {
   return { state: { ...state, funds: state.funds + amount, loans: [...state.loans, loan] }, cost: 0 };
 };
 
+/** Protects every plant that is not protected yet, or as many as there is money for. */
+const weatherproof = (state: CityState): Outcome => {
+  const open = unprotected(state.lots);
+  if (open.length === 0) return { problem: 'Every plant is already protected', cost: 0 };
+  const chosen = new Set(open.slice(0, Math.max(1, Math.floor(state.funds / PROOFING))));
+  return pay(state, chosen.size * PROOFING, {
+    lots: state.lots.map((lot) => (chosen.has(lot) ? { ...lot, proofed: true } : lot)),
+  });
+};
+
 const free = (state: CityState): Outcome => ({ state, cost: 0 });
 
 /** Building work that makes no sense once people are leaving. */
@@ -259,7 +270,11 @@ export const attempt = (state: CityState, terrain: Terrain, command: Command): O
     case 'setDisasters':
       return free({ ...state, disasters: command.enabled });
     case 'setWeather':
-      return free({ ...state, weather: beginWeather(state, command.kind) });
+      return free({ ...state, weather: beginWeather(state, command.kind, 0.7) });
+    case 'setRationing':
+      return free({ ...state, rationing: command.level });
+    case 'weatherproof':
+      return weatherproof(state);
   }
 };
 

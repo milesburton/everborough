@@ -7,6 +7,7 @@ import { eraFor, isEnding, leavingToday, reclaim, shouldSettle } from './eras.ts
 import { cellsOpening, openRoads, stepRoads } from './fault.ts';
 import { paidShare, RESCUE, settle, TAX, taxEffect } from './finance.ts';
 import { goalsReached } from './goals.ts';
+import { gridNews, stepGrid, stepPlants, switchPower } from './grid.ts';
 import { growLot } from './growth.ts';
 import { mayorCommands } from './mayor.ts';
 import { districtAt, districtName, reasonText } from './needs.ts';
@@ -15,7 +16,7 @@ import { SERVICE_NAMES, stepUnits } from './response.ts';
 import { CARE, stepNeglect, streetNews } from './streets.ts';
 import { createTerrain, type Terrain } from './terrain.ts';
 import type { CityState, Command, Era, Lot, Tally } from './types.ts';
-import { hardship, switchPower, utilityNews } from './utilities.ts';
+import { hardship, utilityNews } from './utilities.ts';
 import { stepWeather } from './weather.ts';
 import { regrow } from './wildfire.ts';
 
@@ -54,6 +55,8 @@ export const createCity = (seed: number): CityState => ({
   care: CARE.usual,
   neglect: 0,
   grace: 0,
+  strain: 0,
+  rationing: 0,
   blazes: [],
   scorched: [],
   goals: [],
@@ -121,6 +124,9 @@ const WEATHER_NEWS = {
   flood: 'The water is rising. Flood warning in force.',
   snow: 'Snow is falling across the borough.',
   fog: 'Thick fog has settled over the streets.',
+  freeze: 'A deep freeze is on its way. Heating will need far more power than usual.',
+  heatwave: 'A heatwave has begun. Every fan in the borough is on.',
+  drought: 'There has been no rain for weeks, and the river is falling.',
 } as const;
 
 const CAUSE_NEWS = {
@@ -162,6 +168,9 @@ const headlines = (before: CityState, after: CityState): readonly string[] => {
   const calm = !started && !after.disaster;
   return [
     ...(newWeather ? [WEATHER_NEWS[kind as keyof typeof WEATHER_NEWS]] : []),
+    ...(newWeather && (after.weather.force ?? 0) > 0.85
+      ? ['Forecasters say it may be the worst in living memory.']
+      : []),
     ...(opened.some(([, lot]) => lot.level === 4) ? ['A new tower has opened.'] : []),
     ...(station?.[1].service ? [`${SERVICE_NAMES[station[1].service]} opened.`] : []),
     ...(milestone ? [`Population passes ${milestone[0].toLocaleString('en-GB')}: now ${milestone[1]}.`] : []),
@@ -299,10 +308,15 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
   const burning = ready.lots.filter((lot) => lot.status === 'burning');
   const roads = openRoads(ready);
   const grown = ready.lots.map((lot) => growLot(ready, lot, burning, roads, opening, leaving));
-  const lots = switchPower({ ...ready, lots: grown });
+  const { blackout: _, ...rest } = ready;
+  const supplied = { ...rest, lots: stepPlants({ ...ready, lots: grown }) };
+  const grid = stepGrid(ready.blackout === undefined ? supplied : { ...supplied, blackout: ready.blackout });
+  const lots = switchPower({ ...supplied, ...grid });
   const { population, jobs } = census(lots);
   const next: CityState = {
-    ...ready,
+    ...rest,
+    ...grid,
+    ...(ready.weather.kind === 'freeze' ? { froze: true } : {}),
     ...reclaim({ ...ready, lots }),
     ...(leaving.size > 0 ? { launched: ready.day } : {}),
     population,
@@ -319,6 +333,7 @@ export const tick = (state: CityState, world: World, commands: readonly Command[
     ...headlines(ready, next),
     ...streetNews(state, next),
     ...utilityNews(state, next),
+    ...gridNews(state, next),
     ...(gone
       ? [
           state.day < (state.disaster?.until ?? 0) - 1

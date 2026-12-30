@@ -66,8 +66,8 @@ Two large flying boats come from outside the borough, and a third flies in if th
 3. climbs away and drops the load in a line across the freshest part of the fire
 4. goes back for more until the fire is out.
 
-They cannot turn on the spot, so a drop takes some lining up. In tests on four cities, with eight fires each, they cut the woodland
-burnt by 17% to 42%.
+They cannot turn on the spot, so a drop takes some lining up. In tests on three cities, with twelve fires each, they cut the woodland
+lost by 12% to 21%. Single fires vary far more than that.
 
 ## Fire
 

@@ -2,6 +2,7 @@ import { APP_NAME, GRID } from '../config.ts';
 import { DISASTER_NAMES, DISASTERS } from '../sim/disasters.ts';
 import { ERA_NAMES, eraHint, isWilderness } from '../sim/eras.ts';
 import { budgetOf, cityScale, dailyBalance, economyAt, LOANS, MAX_LOANS } from '../sim/finance.ts';
+import { PROOFING, RATIONING, unprotected } from '../sim/grid.ts';
 import { TEST_SEED } from '../sim/landscape.ts';
 import {
   crimeScenes,
@@ -13,8 +14,8 @@ import {
   streetLevel,
 } from '../sim/streets.ts';
 import type { CityState, DisasterKind, WeatherKind } from '../sim/types.ts';
-import { peopleInTheDark, suppliesOf, UTILITIES, type Utility } from '../sim/utilities.ts';
-import { monthOf, WEATHER_NAMES } from '../sim/weather.ts';
+import { peopleInTheCold, peopleInTheDark, suppliesOf, UTILITIES, type Utility } from '../sim/utilities.ts';
+import { isExtreme, monthOf, temperatureAt, WEATHER_NAMES } from '../sim/weather.ts';
 import type { SavedCity } from '../storage.ts';
 import { amountOf, type Description } from './describe.ts';
 
@@ -37,7 +38,16 @@ export const dateText = (day: number): string => `${MONTHS[monthOf(day)]}, year 
 /** A power cut, when nothing worse is happening. */
 const blackout = (state: CityState) => {
   const dark = state.lots.find((lot) => lot.dark);
-  const text = `Power cuts · ${peopleInTheDark(state).toLocaleString('en-GB')} people without power`;
+  const cold = peopleInTheCold(state);
+  const text = [
+    state.blackout !== undefined
+      ? 'The grid is down'
+      : state.strain > 0.5
+        ? 'Grid close to collapse'
+        : 'Power cuts',
+    `${peopleInTheDark(state).toLocaleString('en-GB')} people without power`,
+    ...(cold > 0 ? [`${cold.toLocaleString('en-GB')} without heating`] : []),
+  ].join(' · ');
   return dark && { text, x: dark.x + 1, z: dark.z + 1 };
 };
 
@@ -87,6 +97,8 @@ export interface HudActions {
   readonly setCare: (percent: number) => void;
   readonly takeLoan: (amount: number) => void;
   readonly invite: () => void;
+  readonly setRationing: (level: 0 | 1 | 2) => void;
+  readonly weatherproof: () => void;
   readonly repayLoan: (id: number) => void;
   /** The building panel was opened or closed. */
   readonly building: (open: boolean) => void;
@@ -132,16 +144,22 @@ const UTILITY_NAMES: Readonly<Record<Utility, string>> = {
   water: 'Water',
   refuse: 'Bin collections',
 };
-const supplyRows = (state: CityState): readonly (readonly [string, string])[] =>
-  UTILITIES.map((utility) => {
+const supplyRows = (state: CityState): readonly (readonly [string, string])[] => [
+  ...UTILITIES.map((utility): readonly [string, string] => {
     const { need, own, region, short } = suppliesOf(state)[utility];
     const needed = amountOf(utility, need).replace(/ \D+$/, '');
     const verdict =
       short > 0 ? `, ${Math.ceil(short * 100)}% short` : own + region < need ? ', buying in' : '';
     return [UTILITY_NAMES[utility], `${needed} of ${amountOf(utility, own + region)}${verdict}`];
-  });
+  }),
+  ['Grid strain', state.blackout === undefined ? `${Math.round(state.strain * 100)}%` : 'Collapsed'],
+  ...(state.lots.some((lot) => lot.outage)
+    ? [['Plants out of action', String(state.lots.filter((lot) => lot.outage).length)] as const]
+    : []),
+];
 /** The worst of the three, in a word or two. */
 const supplyWord = (state: CityState): { readonly text: string; readonly isShort: boolean } => {
+  if (state.blackout !== undefined) return { text: 'Grid down', isShort: true };
   const supplies = suppliesOf(state);
   const short = UTILITIES.filter((utility) => supplies[utility].short > 0);
   if (short.length > 0)
@@ -187,7 +205,7 @@ export const createHud = (actions: HudActions) => {
   });
 
   const weather = element<HTMLSelectElement>('weather');
-  const violent = ['tornado', 'flood'];
+  const violent = ['freeze', 'heatwave', 'drought', 'tornado', 'flood'];
   for (const [kind, label] of Object.entries(WEATHER_NAMES))
     if (!violent.includes(kind)) weather.append(new Option(label, kind));
   weather.addEventListener('change', () => {
@@ -279,7 +297,11 @@ export const createHud = (actions: HudActions) => {
       `${balance < 0 ? '−' : '+'}£${Math.abs(balance).toLocaleString('en-GB')} /day`;
     element('balance').classList.toggle('loss', balance < 0);
     mayor.checked = state.autoMayor;
-    element('sky').textContent = WEATHER_NAMES[state.weather.kind];
+    element('sky').textContent = `${WEATHER_NAMES[state.weather.kind]}, ${temperatureAt(state)}°C`.replace(
+      '-',
+      '−',
+    );
+    element('sky').classList.toggle('loss', isExtreme(state.weather.kind));
     element('era').textContent = ERA_NAMES[state.era];
     element('era-hint').textContent = eraHint(state);
     invite.hidden = !isWilderness(state);
@@ -373,6 +395,14 @@ export const createHud = (actions: HudActions) => {
     );
   };
 
+  const rationing = element<HTMLSelectElement>('rationing');
+  for (const [level, label] of RATIONING.entries()) rationing.append(new Option(label, String(level)));
+  rationing.addEventListener('change', () => {
+    actions.setRationing(Number(rationing.value) as 0 | 1 | 2);
+    rationing.blur();
+  });
+  const proof = element<HTMLButtonElement>('weatherproof');
+  proof.addEventListener('click', actions.weatherproof);
   const report = element('report');
   const reportToggle = element('report-toggle');
   const showReport = (open: boolean): void => {
@@ -519,6 +549,14 @@ export const createHud = (actions: HudActions) => {
   /** What people need, and what has just been built because of it. */
   const updateReport = (state: CityState, needs: readonly Entry[], plans: readonly Entry[]): void => {
     tabulate('supplies', supplyRows(state));
+    if (document.activeElement !== rationing || state.autoMayor) rationing.value = String(state.rationing);
+    rationing.disabled = state.autoMayor;
+    const open = unprotected(state.lots).length;
+    const chosen = Math.min(open, Math.max(1, Math.floor(state.funds / PROOFING)));
+    proof.hidden = open === 0;
+    proof.disabled = state.funds < PROOFING;
+    const offer = `Weatherproof ${chosen === open ? 'all' : `${chosen} of`} ${open} plants: £${(chosen * PROOFING).toLocaleString('en-GB')}`;
+    if (proof.textContent !== offer) proof.textContent = offer;
     tabulate('street-life', streetRows(state));
     fill('needs', needs, 'Nobody is going short at the moment.');
     fill('plans', plans, 'Nothing planned recently. Turn on the automatic mayor, or build it yourself.');

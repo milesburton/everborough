@@ -34,6 +34,7 @@ export default defineConfig({
             { label: 'Life on the streets', slug: 'reference/streets' },
             { label: 'The story', slug: 'reference/story' },
             { label: 'Weather', slug: 'reference/weather' },
+            { label: 'Extreme weather and the grid', slug: 'reference/extremes' },
             { label: 'Disasters and services', slug: 'reference/disasters' },
             { label: 'Goals', slug: 'reference/goals' },
             { label: 'Saves', slug: 'reference/saves' },

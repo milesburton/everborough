@@ -1,6 +1,7 @@
 import { DAYS_PER_MONTH } from '../config.ts';
 import { CAPACITY, capacity, MAX_LEVEL, valueNeeded } from '../sim/economy.ts';
 import { LAUNCH_EVERY } from '../sim/eras.ts';
+import { isExposed } from '../sim/grid.ts';
 import {
   appeal,
   COVER,
@@ -16,7 +17,14 @@ import {
 import { FLEETS, SERVICE_NAMES } from '../sim/response.ts';
 import { isPricedOut, STREET_WORDS, squalorAt, streetLevel } from '../sim/streets.ts';
 import type { CityState, Lot, Service, Zone } from '../sim/types.ts';
-import { cleanOutput, OUTPUT, outputOf, suppliesOf, type Utility } from '../sim/utilities.ts';
+import {
+  cleanOutput,
+  isFreezing,
+  outputOf,
+  suppliesOf,
+  type Utility,
+  usesBorehole,
+} from '../sim/utilities.ts';
 
 export interface Row {
   readonly label: string;
@@ -71,6 +79,24 @@ const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text
 
 const list = (words: readonly string[]): string =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+
+const FAILURES = { cold: 'Frozen', heat: 'Overheated', storm: 'Storm damage', flood: 'Under water' } as const;
+/** Whether a plant is working, and ready for bad weather. */
+const conditionRows = (state: CityState, lot: Lot): readonly Row[] => {
+  if (!isExposed(lot)) return [];
+  const ready: Row = { label: 'Weatherproof', value: lot.proofed ? 'Yes' : 'No' };
+  if (!lot.outage) return [ready];
+  const wait = count(Math.max(1, lot.outage.until - state.day), 'day');
+  return [
+    { label: 'Out of action', value: `${FAILURES[lot.outage.cause]}, ${wait} to go`, tone: 'bad' },
+    ready,
+  ];
+};
+
+const heatingRow = (state: CityState, lot: Lot): readonly Row[] =>
+  isFreezing(state, lot)
+    ? [{ label: 'Heating', value: lot.dark ? 'Off with the power' : 'Boiler has failed', tone: 'bad' }]
+    : [];
 
 const coverRow = (state: CityState, lot: Lot): readonly Row[] => {
   const expected = COVERS.filter((cover) => state.population >= COVER[cover].from);
@@ -128,13 +154,18 @@ export const amountOf = (utility: Utility, amount: number): string =>
 const plantRows = (state: CityState, lot: Lot, utility: Utility): readonly Row[] => {
   const { need, own, region, short } = suppliesOf(state)[utility];
   const output = outputOf(state, lot);
-  const most = OUTPUT[lot.service ?? 'power'] ?? output;
   return [
+    ...conditionRows(state, lot),
     { label: utility === 'power' ? 'Supplies' : 'Serves up to', value: amountOf(utility, output) },
     ...(lot.service === 'solar'
       ? [{ label: 'Sun and wind', value: `${Math.round(cleanOutput(state) * 100)}% today` }]
       : utility === 'water'
-        ? [{ label: 'Source', value: output < most ? 'Boreholes: too far from the river' : 'The river' }]
+        ? [
+            {
+              label: 'Source',
+              value: usesBorehole(state.seed, lot) ? 'Boreholes: too far from the river' : 'The river',
+            },
+          ]
         : []),
     { label: 'City needs', value: amountOf(utility, need) },
     short > 0
@@ -157,7 +188,12 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
     ];
   if (lot.dark)
     return [
-      { label: 'Power', value: 'Cut off for now', tone: 'bad' },
+      {
+        label: 'Power',
+        value: state.blackout === undefined ? 'Cut off for now' : 'Waiting for the grid',
+        tone: 'bad',
+      },
+      ...heatingRow(state, lot),
       { label: lot.zone === 'residential' ? 'Residents' : 'Jobs', value: number(capacity(lot)) },
       ...coverRow(state, lot),
     ];
@@ -168,6 +204,7 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
       const shops = shopShortage(state.lots, lot);
       return [
         { label: 'Residents', value: number(capacity(lot)) },
+        ...heatingRow(state, lot),
         area,
         short > 0
           ? { label: 'Work nearby', value: `${count(short, 'job')} short`, tone: 'bad' }
@@ -231,6 +268,7 @@ const activeRows = (state: CityState, lot: Lot): readonly Row[] => {
             .reduce((total, o) => total + capacity(o), 0)
         : undefined;
       return [
+        ...conditionRows(state, lot),
         ...(fleet > 0
           ? [{ label: 'Crews', value: out > 0 ? `${out} of ${fleet} out` : `All ${fleet} ready` }]
           : []),

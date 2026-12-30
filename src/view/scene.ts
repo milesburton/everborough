@@ -12,6 +12,7 @@ import {
 import type { World } from '../sim/city.ts';
 import { isEnding } from '../sim/eras.ts';
 import type { CityState, Lot } from '../sim/types.ts';
+import { coldness, dryness, heatOf } from '../sim/weather.ts';
 import { loadModels } from './assets.ts';
 import { createCamera } from './camera.ts';
 import { createCityView, heightOf } from './city.ts';
@@ -104,7 +105,10 @@ export const createView = async (
       : 1;
     faults.update(state, ahead);
     const smoke = Math.min(1, state.blazes.length / 20);
-    sky.update(hour, state.weather, view.controls.target, distance, dt, calm.matches ? 0 : flash, smoke);
+    sky.update(hour, state.weather, view.controls.target, distance, dt, calm.matches ? 0 : flash, smoke, {
+      cold: coldness(state),
+      dry: Math.min(1, heatOf(state) * 0.4 + dryness(state)),
+    });
     // The shake moves only this frame, so it never drifts the camera.
     const still = view.camera.position.clone();
     const wobble = shake * Math.min(0.5, distance * 0.012);

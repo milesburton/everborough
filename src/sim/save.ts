@@ -29,6 +29,8 @@ const upgrade = (data: Omit<CityState, 'version'> & { readonly version: number }
     neglect: data.neglect ?? 0,
     // A city built before utilities gets time to catch up.
     grace: data.grace ?? data.day + GRACE_DAYS,
+    strain: data.strain ?? 0,
+    rationing: data.rationing ?? 0,
     blazes: data.blazes ?? [],
     scorched: data.scorched ?? [],
     peak: data.peak ?? data.population,

@@ -3,6 +3,7 @@ import { roadCost } from './commands.ts';
 import { COST, capacity, serviceCost } from './economy.ts';
 import { isEnding, launchSite } from './eras.ts';
 import { budgetOf, cityScale, dailyBalance, LOANS, MAX_LOANS, TAX } from './finance.ts';
+import { PROOFING, rationingNeeded, unprotected } from './grid.ts';
 import { isVaried } from './landscape.ts';
 import { cellsOf, cellsTaken } from './lots.ts';
 import {
@@ -24,7 +25,7 @@ import { hash } from './random.ts';
 import { CARE } from './streets.ts';
 import { riverDistance, type Terrain } from './terrain.ts';
 import type { CityState, Command, Lot, LotSite, Reason, Zone } from './types.ts';
-import { plannedSupply, REGION, suppliesOf, UTILITIES, WATERSIDE } from './utilities.ts';
+import { plannedSupply, REGION, suppliesOf, UTILITIES, usualNeed, WATERSIDE } from './utilities.ts';
 
 /** The mayor makes at most one decision every this many days. */
 const MEETING_EVERY = 12;
@@ -163,7 +164,7 @@ const CLEAN_POWER_FUNDS = 12_000;
 const utilityCommand = (state: CityState): readonly Command[] | undefined => {
   const supplies = suppliesOf(state);
   const lacking = UTILITIES.map((utility) => {
-    const { need } = supplies[utility];
+    const need = usualNeed(state, utility);
     const planned = plannedSupply(state, utility) + REGION[utility];
     return { utility, need, gap: need * HEADROOM - planned, share: need > 0 ? planned / need : 9 };
   })
@@ -238,6 +239,8 @@ const launchCommand = (state: CityState): readonly Command[] => {
   return site ? [{ type: 'buildService', lot: site.id, service: 'launch', why: { kind: 'launch' } }] : [];
 };
 
+const PROOFING_FUNDS = 5_000;
+
 /** Days of spending the mayor likes to keep in hand. */
 const REVIEW = 60;
 const HIGHEST_TAX = 12;
@@ -306,10 +309,16 @@ export const mayorCommands = (state: CityState, terrain: Terrain, plan: Plan): r
   if (isEnding(state)) return [];
   const site = launchCommand(state);
   if (site.length > 0) return site;
+  const level = rationingNeeded(state);
+  if (level !== state.rationing) return [{ type: 'setRationing', level }];
   const taxes = budgetCommand(state);
   if (taxes.length > 0) return taxes;
   const utility = utilityCommand(state);
   if (utility) return utility;
+  // Nobody spends money on frozen pipes until they have had some.
+  const exposed = unprotected(state.lots).length;
+  if (state.froze && exposed > 0 && state.funds > PROOFING_FUNDS + exposed * PROOFING)
+    return [{ type: 'weatherproof' }];
   const service = serviceCommand(state);
   if (service) return service;
   const wanted = pressing(state);

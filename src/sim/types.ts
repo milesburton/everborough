@@ -80,6 +80,10 @@ export interface Lot extends LotSite {
   readonly shut?: true;
   /** Without power today. */
   readonly dark?: true;
+  /** Plants only: out of action. */
+  readonly outage?: Outage;
+  /** Plants only: protected against the weather. */
+  readonly proofed?: true;
 }
 
 export type UnitKind =
@@ -163,7 +167,24 @@ export interface Tally {
   readonly rebuilt: number;
 }
 
-export type WeatherKind = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm' | 'snow' | 'tornado' | 'flood';
+export type WeatherKind =
+  | 'clear'
+  | 'cloudy'
+  | 'fog'
+  | 'rain'
+  | 'storm'
+  | 'snow'
+  | 'tornado'
+  | 'flood'
+  | 'freeze'
+  | 'heatwave'
+  | 'drought';
+
+/** A plant that weather has put out of action, and when it should be working again. */
+export interface Outage {
+  readonly cause: 'cold' | 'heat' | 'storm' | 'flood';
+  readonly until: number;
+}
 
 export interface Funnel {
   readonly x: number;
@@ -175,7 +196,9 @@ export interface Weather {
   readonly kind: WeatherKind;
   readonly since: number;
   readonly until: number;
-  /** River level, from 0 (normal) to 1 (full flood). */
+  /** How severe a freeze, heatwave or drought is, 0 to 1. */
+  readonly force?: number;
+  /** River level, from -1 (almost dry) through 0 (normal) to 1 (full flood). */
   readonly river: number;
   /** Snow lying on the ground, 0 to 1. */
   readonly snow: number;
@@ -246,6 +269,14 @@ export interface CityState {
   readonly neglect: number;
   /** Until this day the region covers any shortage of power, water and refuse collection. */
   readonly grace: number;
+  /** How close the power grid is to collapse, 0 to 1. */
+  readonly strain: number;
+  /** The day the whole grid went down. Set until every district is back. */
+  readonly blackout?: number;
+  /** 0: off. 1: people are asked to save. 2: industry and offices are closed too. */
+  readonly rationing: 0 | 1 | 2;
+  /** The city has been through a deep freeze, and remembers it. */
+  readonly froze?: true;
   /** The day of the last emergency grant. */
   readonly rescued?: number;
   /** Goals met, by id. */
@@ -273,6 +304,8 @@ export type Command =
   | { readonly type: 'invite' }
   | { readonly type: 'setTax'; readonly rate: number }
   | { readonly type: 'setCare'; readonly percent: number }
+  | { readonly type: 'setRationing'; readonly level: 0 | 1 | 2 }
+  | { readonly type: 'weatherproof' }
   | { readonly type: 'takeLoan'; readonly amount: number }
   | { readonly type: 'repayLoan'; readonly loan: number }
   | { readonly type: 'setWeather'; readonly kind: WeatherKind }

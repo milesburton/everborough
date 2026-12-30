@@ -43,8 +43,8 @@ Districts differ, and places out of reach of a police station fare worse. Point 
 3. Build police stations where there are none.
 4. If money is short, raise taxes or borrow. Leaving it costs more, as shut shops pay no tax.
 
-In eight test cities run by the automatic mayor, streets were run down or worse for 5% to 26% of the time once there were 3,000 people.
-Two reached **In crisis**, one of them for 6% of the time.
+In eight test cities run by the automatic mayor, streets were run down or worse for 6% to 22% of the time once there were 3,000 people.
+Two reached **In crisis**, one of them for 9% of the time.
 
 Cuts are harder to undo if the money is not there.
 

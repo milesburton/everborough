@@ -114,7 +114,7 @@ export const createTraffic = (models: Models, terrain: Terrain) => {
         : Math.min(320, Math.floor(roads.length / 5), 4 + Math.floor(state.population / 18));
     if (cars.length < wanted) cars = [...cars, spawn()];
     else if (cars.length > wanted) cars = cars.slice(0, wanted);
-    const slow = state.weather.kind === 'snow' || state.weather.kind === 'fog' ? 0.6 : 1;
+    const slow = ['snow', 'fog', 'freeze'].includes(state.weather.kind) ? 0.6 : 1;
     for (const car of cars) {
       car.t += dt * car.speed * slow;
       if (car.t >= 1) {

@@ -221,7 +221,7 @@ export const createEffects = (atmosphere: Atmosphere) => {
   /** Steam from the cooling towers of power stations that still burn fuel. */
   const updateSteam = (state: CityState): void => {
     const running = state.lots.filter(
-      (lot) => lot.service === 'power' && lot.status === 'active' && !lot.green,
+      (lot) => lot.service === 'power' && lot.status === 'active' && !lot.green && !lot.outage,
     );
     const key = running.map((lot) => lot.id).join();
     if (key === stations) return;
@@ -297,7 +297,7 @@ export const createEffects = (atmosphere: Atmosphere) => {
       rain.uniforms.uAmount,
       kind === 'storm' || kind === 'flood' ? 1 : kind === 'rain' ? 0.75 : kind === 'tornado' ? 0.35 : 0,
     );
-    ease(snow.uniforms.uAmount, kind === 'snow' ? 1 : 0);
+    ease(snow.uniforms.uAmount, kind === 'snow' ? 1 : kind === 'freeze' ? 0.45 : 0);
     ease(funnel.uniforms.uAmount, at ? 1 : 0);
     rain.uniforms.uSize.value = snow.uniforms.uSize.value = Math.max(14, view.distance * 1.5);
     rain.mesh.visible = rain.uniforms.uAmount.value > 0.01;

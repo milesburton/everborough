@@ -26,6 +26,7 @@ const startBuilding = (lot: Lot, level: number, state: CityState, work?: Lot['wo
     work: _____,
     shut: ______,
     dark: _______,
+    outage: ________,
     ...rest
   } = lot;
   return {
@@ -41,12 +42,21 @@ const startBuilding = (lot: Lot, level: number, state: CityState, work?: Lot['wo
 
 /** Everyone has gone. The building stands empty until it falls. */
 const abandon = (state: CityState, lot: Lot): Lot => {
-  const { cause: _, heat: __, damage: ___, trapped: ____, shut: _____, dark: ______, ...rest } = lot;
+  const {
+    cause: _,
+    heat: __,
+    damage: ___,
+    trapped: ____,
+    shut: _____,
+    dark: ______,
+    outage: _______,
+    ...rest
+  } = lot;
   return { ...rest, status: 'abandoned', progress: lot.status === 'ruined' ? 0.6 : 0, since: state.day };
 };
 
 const wreck = (state: CityState, lot: Lot, cause: Cause): Lot => {
-  const { heat: _, damage: __, ...rest } = lot;
+  const { heat: _, damage: __, outage: ___, ...rest } = lot;
   const people = lot.status === 'building' ? 0 : (CAPACITY[lot.zone][lot.level] ?? 0);
   const trapped = Math.ceil(people * (0.02 + hash(state.seed, state.day, lot.id, 403) * 0.06));
   return { ...rest, status: 'ruined', progress: 0, since: state.day, cause, trapped };

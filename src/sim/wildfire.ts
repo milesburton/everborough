@@ -14,9 +14,17 @@ const MOST_AT_ONCE = 150;
 export const dampness = ({ weather }: Pick<CityState, 'weather'>): number =>
   weather.kind === 'rain' || weather.kind === 'storm' || weather.kind === 'flood'
     ? 0.35
-    : weather.kind === 'snow'
+    : weather.kind === 'snow' || weather.kind === 'freeze'
       ? 0.5
-      : 1;
+      : weather.kind === 'drought'
+        ? 1.25
+        : weather.kind === 'heatwave'
+          ? 1.12
+          : 1;
+
+/** Woods as dry as tinder. */
+export const isParched = ({ weather }: Pick<CityState, 'weather'>): boolean =>
+  weather.kind === 'drought' || weather.kind === 'heatwave';
 
 /** The dry season runs from June to October. */
 export const isDry = (day: number): boolean => monthOf(day) >= 5 && monthOf(day) <= 9;

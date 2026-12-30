@@ -487,6 +487,13 @@ canvas.building {
   font-weight: 400;
   color: var(--muted);
 }
+#rationing,
+#weatherproof {
+  width: 100%;
+  margin-top: 4px;
+}
+#sky.loss,
+#supply.loss,
 #streets.loss,
 #balance.loss {
   color: #a3271b;
